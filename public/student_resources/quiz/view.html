@@ -32,6 +32,13 @@
     .quiz-option input{width:auto;margin:4px 0 0;accent-color:var(--main-gold)}
     .quiz-answer-input{width:100%;box-sizing:border-box;padding:12px;border:1px solid var(--border-color);border-radius:10px;background:var(--bg-main);color:var(--main-text);font:inherit}
     .quiz-submit-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:8px}
+    .quiz-question[hidden]{display:none}
+    .quiz-nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:8px}
+    .quiz-nav-actions{display:flex;gap:10px;flex-wrap:wrap}
+    .quiz-step-hint{color:var(--secondary-text);font-size:.88rem}
+    .quiz-nav button:disabled{opacity:.45;cursor:not-allowed}
+    .quiz-confetti-canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:99999}
+
     #status{color:var(--secondary-text);line-height:1.6}
     .quiz-result{padding:22px;border:1px solid var(--border-color);border-radius:16px;background:var(--bg-card);margin-top:18px}
     .quiz-result h2{margin:0 0 8px}
@@ -79,6 +86,65 @@
   const loginNote = document.getElementById("login-note");
   let quiz = null;
   let session = null;
+  let currentQuestion = 0;
+
+  function celebrate(amount = 1) {
+    const canvas = document.createElement("canvas");
+    canvas.className = "quiz-confetti-canvas";
+    canvas.width = window.innerWidth * (window.devicePixelRatio || 1);
+    canvas.height = window.innerHeight * (window.devicePixelRatio || 1);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    document.body.append(canvas);
+    const ratio = window.devicePixelRatio || 1;
+    ctx.scale(ratio, ratio);
+    const colors = ["#e8b84a", "#55b88a", "#6d9de8", "#d985b8", "#f08b58", "#a78bfa"];
+    const pieces = Math.min(240, Math.max(55, amount * 28));
+    const particles = Array.from({length:pieces},()=>({
+      x:Math.random()*window.innerWidth,
+      y:-20-Math.random()*window.innerHeight*.45,
+      vx:(Math.random()-.5)*5,
+      vy:2+Math.random()*4,
+      size:4+Math.random()*6,
+      spin:Math.random()*Math.PI,
+      spinSpeed:(Math.random()-.5)*.2,
+      color:colors[Math.floor(Math.random()*colors.length)]
+    }));
+    let frame=0;
+    const draw=()=>{
+      ctx.clearRect(0,0,window.innerWidth,window.innerHeight);
+      particles.forEach(p=>{
+        p.x+=p.vx; p.y+=p.vy; p.vy+=.045; p.spin+=p.spinSpeed;
+        ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.spin); ctx.fillStyle=p.color;
+        ctx.fillRect(-p.size/2,-p.size/2,p.size,p.size*.65); ctx.restore();
+      });
+      frame++;
+      if(frame<115) requestAnimationFrame(draw);
+      else canvas.remove();
+    };
+    requestAnimationFrame(draw);
+  }
+
+  function showQuestion(index) {
+    if (!quiz) return;
+    currentQuestion = Math.max(0,Math.min(index,quiz.questions.length-1));
+    [...form.querySelectorAll(".quiz-question")].forEach((node,i)=>{node.hidden=i!==currentQuestion;});
+    const previous=form.querySelector('[data-nav="previous"]');
+    const next=form.querySelector('[data-nav="next"]');
+    const submit=form.querySelector('[data-nav="submit"]');
+    previous.hidden=currentQuestion===0;
+    next.hidden=currentQuestion===quiz.questions.length-1;
+    submit.hidden=currentQuestion!==quiz.questions.length-1;
+    document.getElementById("progress-label").textContent="Question "+(currentQuestion+1)+" of "+quiz.questions.length;
+    document.getElementById("progress-fill").style.width=((currentQuestion+1)/quiz.questions.length*100)+"%";
+    form.querySelector(".quiz-question:not([hidden])")?.scrollIntoView({behavior:"smooth",block:"center"});
+  }
+
+  function currentQuestionAnswered() {
+    const fields=[...form.querySelectorAll('[name="q'+currentQuestion+'"]')];
+    return fields.some(field=>field.type==="checkbox"||field.type==="radio"?field.checked:Boolean(field.value.trim()));
+  }
+
 
   function setProgress() {
     if (!quiz) return;
@@ -162,19 +228,45 @@
       if (data.completion?.completed) {
         status.textContent = "You've already earned XP for this quiz. You can retake it, but it won't award more XP.";
       }
-      quiz.questions.forEach((question,index)=>form.append(buildQuestion(question,index)));
-      const submitRow = document.createElement("div");
-      submitRow.className = "quiz-submit-row";
-      const submit = document.createElement("button");
-      submit.type = "submit";
-      submit.className = "btn btn-primary";
-      submit.textContent = data.completion?.completed ? "Check answers again" : "Submit answers";
-      submit.disabled = !session;
-      submitRow.append(submit);
-      form.append(submitRow);
+      quiz.questions.forEach((question,index)=>{
+        const card=buildQuestion(question,index);
+        card.hidden=index!==0;
+        form.append(card);
+      });
+      const nav=document.createElement("div");
+      nav.className="quiz-nav";
+      const hint=document.createElement("span");
+      hint.className="quiz-step-hint";
+      hint.textContent="Your answers are saved as you move between questions.";
+      const actions=document.createElement("div");
+      actions.className="quiz-nav-actions";
+      const previous=document.createElement("button");
+      previous.type="button"; previous.className="btn btn-secondary";
+      previous.dataset.nav="previous"; previous.textContent="Previous";
+      previous.addEventListener("click",()=>showQuestion(currentQuestion-1));
+      const next=document.createElement("button");
+      next.type="button"; next.className="btn btn-primary";
+      next.dataset.nav="next"; next.textContent="Next";
+      next.addEventListener("click",()=>{
+        if(!currentQuestionAnswered()){
+          status.textContent="Choose or enter an answer before moving on.";
+          return;
+        }
+        status.textContent="";
+        showQuestion(currentQuestion+1);
+      });
+      const submit=document.createElement("button");
+      submit.type="submit"; submit.className="btn btn-primary";
+      submit.dataset.nav="submit";
+      submit.textContent=data.completion?.completed?"Check answers again":"Submit quiz";
+      submit.disabled=!session;
+      actions.append(previous,next,submit);
+      nav.append(hint,actions);
+      form.append(nav);
       form.addEventListener("input",setProgress);
       form.addEventListener("change",setProgress);
       setProgress();
+      showQuestion(0);
     } catch(error) {
       status.textContent = error.message;
     }
@@ -183,7 +275,7 @@
   form.addEventListener("submit",async event=>{
     event.preventDefault();
     if (!session || !quiz) return;
-    const submit = form.querySelector('button[type="submit"]');
+    const submit = form.querySelector('[data-nav="submit"]');
     submit.disabled = true;
     submit.textContent = "Checking answers…";
     status.textContent = "";
@@ -225,16 +317,18 @@
         status.textContent = "You can practise again, but this quiz can only award XP once.";
         submit.disabled = false;
         submit.textContent = "Check answers again";
+        showQuestion(0);
         form.scrollIntoView({behavior:"smooth",block:"start"});
       });
       result.append(heading,score,scoreLabel,xp,note,retry);
+      if (data.correct > 0) celebrate(data.correct);
       status.textContent = data.awarded ? "XP added to your dashboard." : "No additional XP was awarded.";
       submit.textContent = "Check answers again";
       submit.disabled = false;
     } catch(error) {
       status.textContent = error.message;
       submit.disabled = false;
-      submit.textContent = "Submit answers";
+      submit.textContent = "Submit quiz";
     }
   });
 
