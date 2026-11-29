@@ -374,6 +374,24 @@
       showText($('display-username'), user.user_metadata?.username || user.email?.split('@')[0] || 'No username set');
 
       // Load awarded badges and show one-time congratulations for newly awarded badges.
+      function celebrateDashboardBadge() {
+        const canvas=document.createElement('canvas');
+        canvas.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:99999';
+        canvas.width=innerWidth*(devicePixelRatio||1); canvas.height=innerHeight*(devicePixelRatio||1);
+        const ctx=canvas.getContext('2d'); if(!ctx)return;
+        document.body.appendChild(canvas);
+        const ratio=devicePixelRatio||1; ctx.scale(ratio,ratio);
+        const palette=['#e8b84a','#55b88a','#6d9de8','#d985b8','#f08b58','#a78bfa'];
+        const bits=Array.from({length:140},()=>({x:Math.random()*innerWidth,y:-20-Math.random()*innerHeight*.35,vx:(Math.random()-.5)*5,vy:2+Math.random()*4,size:4+Math.random()*6,angle:Math.random()*6,spin:(Math.random()-.5)*.2,color:palette[Math.floor(Math.random()*palette.length)]}));
+        let frame=0;
+        function draw(){
+          ctx.clearRect(0,0,innerWidth,innerHeight);
+          bits.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.045;p.angle+=p.spin;ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.angle);ctx.fillStyle=p.color;ctx.fillRect(-p.size/2,-p.size/2,p.size,p.size*.7);ctx.restore();});
+          if(++frame<115)requestAnimationFrame(draw);else canvas.remove();
+        }
+        requestAnimationFrame(draw);
+      }
+
       async function loadBadges(userId) {
         const list = $('my-badges-list');
         const awardPopup = $('badgeAwardPopup');
@@ -408,6 +426,7 @@
               $('badge-award-icon').src=next.icon_path; $('badge-award-icon').alt=next.name+' badge';
               $('badge-award-title').textContent='Badge earned: '+next.name+'!';
               $('badge-award-description').textContent=next.description||'An admin awarded you a badge.';
+              celebrateDashboardBadge();
               awardPopup.style.display='flex';
             };
             awardClose?.addEventListener('click',showNext);
