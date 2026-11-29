@@ -17,6 +17,24 @@ const supabaseClient = window.supabaseClient || createClient(supabaseUrl, supaba
 window.supabaseClient = supabaseClient;
 
 
+ // Lightweight confetti for successful badge rewards.
+ function celebrateBadgeReward() {
+   const canvas=document.createElement('canvas');
+   canvas.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:99999';
+   canvas.width=innerWidth*(devicePixelRatio||1); canvas.height=innerHeight*(devicePixelRatio||1);
+   const ctx=canvas.getContext('2d'); if(!ctx)return;
+   document.body.appendChild(canvas);
+   const ratio=devicePixelRatio||1; ctx.scale(ratio,ratio);
+   const palette=['#e8b84a','#55b88a','#6d9de8','#d985b8','#f08b58','#a78bfa'];
+   const bits=Array.from({length:150},()=>({x:Math.random()*innerWidth,y:-20-Math.random()*innerHeight*.35,vx:(Math.random()-.5)*5,vy:2+Math.random()*4,size:4+Math.random()*6,angle:Math.random()*6,spin:(Math.random()-.5)*.2,color:palette[Math.floor(Math.random()*palette.length)]}));
+   let frame=0;
+   function draw(){
+     ctx.clearRect(0,0,innerWidth,innerHeight);
+     bits.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.045;p.angle+=p.spin;ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.angle);ctx.fillStyle=p.color;ctx.fillRect(-p.size/2,-p.size/2,p.size,p.size*.7);ctx.restore();});
+     if(++frame<115)requestAnimationFrame(draw);else canvas.remove();
+   }
+   requestAnimationFrame(draw);
+ }
  // Secret scavenger badge redemption: magnifying-glass opens the code dialog.
  const scavengerModal = document.getElementById('scavenger-redeem-modal');
  const scavengerCodeInput = document.getElementById('scavenger-code');
@@ -49,6 +67,7 @@ window.supabaseClient = supabaseClient;
      if (!response.ok) throw new Error(result.error || 'Could not redeem code.');
      scavengerStatus.textContent = result.message || 'Badge redeemed!';
      scavengerStatus.style.color = 'var(--success, #27a66b)'; scavengerCodeInput.value = '';
+     celebrateBadgeReward();
    } catch (error) {
      scavengerStatus.textContent = error.message || 'Could not redeem code.';
      scavengerStatus.style.color = 'var(--danger, #d33)';
