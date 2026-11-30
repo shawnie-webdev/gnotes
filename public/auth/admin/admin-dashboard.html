@@ -298,7 +298,7 @@
       const table = document.createElement('table');
       const thead = document.createElement('thead');
       const headRow = document.createElement('tr');
-      ['UUID', 'Rank', 'XP', 'Ban time remaining', 'Profanity count', 'Select'].forEach(label => {
+      ['Username', 'SMC Email', 'UUID', 'Rank', 'XP', 'Ban time remaining', 'Profanity count', 'Select'].forEach(label => {
         const th = document.createElement('th');
         th.textContent = label;
         headRow.appendChild(th);
@@ -309,6 +309,10 @@
 
       users.forEach(user => {
         const tr = document.createElement('tr');
+        const usernameCell = document.createElement('td');
+        usernameCell.textContent = user.username || 'Unknown';
+        const emailCell = document.createElement('td');
+        emailCell.textContent = user.email || 'No email on file';
         const uuidCell = document.createElement('td');
         uuidCell.textContent = user.uuid || '';
         const rankCell = document.createElement('td');
@@ -330,7 +334,7 @@
           $('user-management').scrollIntoView({ behavior: 'smooth', block: 'start' });
         });
         selectCell.appendChild(button);
-        tr.append(uuidCell, rankCell, xpCell, banCell, profanityCell, selectCell);
+        tr.append(usernameCell, emailCell, uuidCell, rankCell, xpCell, banCell, profanityCell, selectCell);
         tbody.appendChild(tr);
       });
       table.appendChild(tbody);
