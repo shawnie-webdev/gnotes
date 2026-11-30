@@ -1447,7 +1447,7 @@ app.post('/auth/moderator/actionpost', async (req, res) => {
         if (action === "list-users") {
             const { data: profiles, error: profileError } = await supabaseAdmin
                 .from("user-background")
-                .select("uuid, rank, profanity-count")
+                .select("uuid, rank, profanity-count, xp")
                 .order("rank", { ascending: true })
                 .limit(100);
             if (profileError) {
@@ -1467,6 +1467,7 @@ app.post('/auth/moderator/actionpost', async (req, res) => {
                     uuid: profile.uuid,
                     rank: profile.rank || "Viewer",
                     profanity_count: Number(profile["profanity-count"] || 0),
+                    xp: Number(profile.xp || 0),
                     banned_until: authUser?.banned_until || null
                 };
             });
