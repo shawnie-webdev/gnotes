@@ -268,9 +268,11 @@
             // Contributor progress is recorded by the server using the signed-in user ID.
             if (data?.[0]?.id) {
                 try {
+                    const { data: { session: contributionSession } } = await supabaseClient.auth.getSession();
+                    if (!contributionSession?.access_token) throw new Error('Please sign in again to update contributor progress.');
                     const contributionResponse = await fetch('/api/study-guides/contribution', {
                         method: 'POST',
-                        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + session.access_token },
+                        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + contributionSession.access_token },
                         body: JSON.stringify({ studyId: data[0].id })
                     });
                     const contributionResult = await contributionResponse.json().catch(() => ({}));
