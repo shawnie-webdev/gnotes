@@ -265,6 +265,22 @@
 
             if (error) throw error;
 
+            // Contributor progress is recorded by the server using the signed-in user ID.
+            if (data?.[0]?.id) {
+                try {
+                    const contributionResponse = await fetch('/api/study-guides/contribution', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + session.access_token },
+                        body: JSON.stringify({ studyId: data[0].id })
+                    });
+                    const contributionResult = await contributionResponse.json().catch(() => ({}));
+                    if (!contributionResponse.ok) console.warn('Study guide saved, but badge progress was not updated:', contributionResult.error);
+                    else if (contributionResult.awarded?.length) alert('Congratulations! You earned a new Study Guide Contributor badge.');
+                } catch (contributionError) {
+                    console.warn('Study guide saved, but contributor progress could not be updated:', contributionError);
+                }
+            }
+
             alert("Topic saved successfully!");
             form.reset();
             window.location.href = "/study";
