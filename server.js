@@ -1465,6 +1465,8 @@ app.post('/auth/moderator/actionpost', async (req, res) => {
                 const authUser = authById.get(profile.uuid);
                 return {
                     uuid: profile.uuid,
+                    username: authUser?.user_metadata?.username || authUser?.email?.split("@")[0] || "Unknown",
+                    email: authUser?.email || "",
                     rank: profile.rank || "Viewer",
                     profanity_count: Number(profile["profanity-count"] || 0),
                     xp: Number(profile.xp || 0),
