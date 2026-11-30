@@ -298,7 +298,7 @@
       const table = document.createElement('table');
       const thead = document.createElement('thead');
       const headRow = document.createElement('tr');
-      ['UUID', 'Rank', 'Ban time remaining', 'Profanity count', 'Select'].forEach(label => {
+      ['UUID', 'Rank', 'XP', 'Ban time remaining', 'Profanity count', 'Select'].forEach(label => {
         const th = document.createElement('th');
         th.textContent = label;
         headRow.appendChild(th);
@@ -313,6 +313,8 @@
         uuidCell.textContent = user.uuid || '';
         const rankCell = document.createElement('td');
         rankCell.textContent = user.rank || 'Viewer';
+        const xpCell = document.createElement('td');
+        xpCell.textContent = Number(user.xp || 0).toLocaleString() + ' XP';
         const banCell = document.createElement('td');
         banCell.textContent = formatBanHours(user.banned_until);
         const profanityCell = document.createElement('td');
@@ -328,7 +330,7 @@
           $('user-management').scrollIntoView({ behavior: 'smooth', block: 'start' });
         });
         selectCell.appendChild(button);
-        tr.append(uuidCell, rankCell, banCell, profanityCell, selectCell);
+        tr.append(uuidCell, rankCell, xpCell, banCell, profanityCell, selectCell);
         tbody.appendChild(tr);
       });
       table.appendChild(tbody);
