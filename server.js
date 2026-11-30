@@ -853,6 +853,65 @@ app.post("/api/tasks/manage", async (req, res) => {
     }
 });
 
+// Record a successfully published study guide and award contributor milestones.
+app.post("/api/study-guides/contribution", async (req, res) => {
+    try {
+        const authorization = req.headers.authorization || "";
+        const token = authorization.startsWith("Bearer ") ? authorization.slice(7).trim() : "";
+        if (!token) return res.status(401).json({ error: "Sign in to receive contributor badges." });
+        const { data: { user }, error: authError } = await supabase.auth.getUser(token);
+        if (authError || !user) return res.status(401).json({ error: "Your session expired. Please sign in again." });
+
+        const studyId = req.body?.studyId;
+        if (!(typeof studyId === "string" || typeof studyId === "number") || !String(studyId).trim())
+            return res.status(400).json({ error: "A saved study guide ID is required." });
+
+        const [{ data: profile, error: profileError }, { data: editors, error: editorError }] = await Promise.all([
+            supabaseAdmin.from("user-background").select("rank").eq("uuid", user.id).maybeSingle(),
+            supabaseAdmin.from("editors").select("user-uuid").eq("user-uuid", user.id).limit(1)
+        ]);
+        if (profileError || editorError) return res.status(503).json({ error: "Could not verify contributor permissions." });
+        if (![ "Admin", "Moderator" ].includes(profile?.rank) && !(editors || []).length)
+            return res.status(403).json({ error: "Editor access is required to earn study guide contributor badges." });
+
+        const { data: guide, error: guideError } = await supabaseAdmin.from("study")
+            .select("id").eq("id", studyId).maybeSingle();
+        if (guideError) return res.status(503).json({ error: "Could not verify the saved study guide." });
+        if (!guide) return res.status(404).json({ error: "Study guide not found." });
+
+        const { error: contributionError } = await supabaseAdmin.from("study_guide_contributions")
+            .insert({ user_uuid: user.id, study_id: String(studyId) });
+        if (contributionError && contributionError.code !== "23505") {
+            console.error("[study-guides] Contribution record failed:", contributionError.message);
+            return res.status(503).json({ error: "Your guide was saved, but contributor progress could not be recorded yet." });
+        }
+
+        const { count, error: countError } = await supabaseAdmin.from("study_guide_contributions")
+            .select("id", { count: "exact", head: true }).eq("user_uuid", user.id);
+        if (countError) return res.status(503).json({ error: "Your guide was saved, but contributor progress could not be counted." });
+
+        const milestones = [
+            { count: 1, slug: "guide-first-steps" },
+            { count: 5, slug: "guide-knowledge-sharer" },
+            { count: 10, slug: "guide-pro" },
+            { count: 25, slug: "guide-golden-educator" }
+        ];
+        const earned = [];
+        for (const milestone of milestones.filter(item => count >= item.count)) {
+            const { error: awardError } = await supabaseAdmin.from("user_badges").insert({
+                user_uuid: user.id, badge_slug: milestone.slug, awarded_by: user.id,
+                note: "Automatically earned by publishing " + milestone.count + " study guide contribution milestone."
+            });
+            if (!awardError) earned.push(milestone.slug);
+            else if (awardError.code !== "23505") console.error("[study-guides] Badge award failed:", milestone.slug, awardError.message);
+        }
+        return res.json({ success: true, contributionCount: count || 0, awarded: earned });
+    } catch (error) {
+        console.error("[study-guides] Contribution processing failed:", error);
+        return res.status(500).json({ error: "Could not update study guide contributor progress." });
+    }
+});
+
 app.post("/api/moderate-text", async (req, res) => {
     try {
         const authorization = req.headers.authorization || "";
