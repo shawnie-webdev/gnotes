@@ -224,6 +224,10 @@
                 <strong id="xp-total" style="display:block;font-size:2.2rem;color:var(--main-gold);line-height:1.1">—</strong>
                 <span style="color:var(--muted-text);font-size:13px">total XP</span>
             </div>
+            <div style="text-align:right;min-width:110px">
+                <strong id="title" style="display:block;font-size:1.4rem;color:var(--main-text);line-height:1.1">—</strong>
+                <span style="color:var(--muted-text);font-size:13px">Current Title</span>
+            </div>
         </div>
         <p id="xp-completed" style="margin:12px 0 0;color:var(--secondary-text)">Loading quiz progress…</p>
         <a href="/quiz" class="btn btn-secondary" style="margin-top:12px">Explore quizzes</a>
@@ -448,12 +452,24 @@
           if (!response.ok) throw new Error(data.error || 'Could not load XP.');
           showText($('xp-total'), Number(data.xp || 0).toLocaleString());
           showText($('xp-completed'), (data.completedQuizzes || 0) + ' quizzes completed · XP rewards are one-time per quiz.');
+          showText($('title'), String(data.title || '').trim() || 'No Title');
         } catch (error) {
           showText($('xp-total'), '—');
           showText($('xp-completed'), 'Could not load quiz progress: ' + (error.message || String(error)));
+          showText($('title'), 'No Title');
         }
       }
       await loadQuizXp(session.access_token);
+
+      window.addEventListener('pageshow', () => {
+        loadQuizXp(session.access_token);
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) loadQuizXp(session.access_token);
+      });
+      window.addEventListener('focus', () => {
+        loadQuizXp(session.access_token);
+      });
 
 
       // Keep first-time rules acknowledgement separate for each signed-in account.

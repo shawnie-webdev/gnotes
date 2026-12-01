@@ -281,7 +281,39 @@ app.get("/api/quizzes/:uuid", async (req, res) => {
     }
 });
 
+app.get("/api/set-user", async (req, res) => {
+    res.set({
+        "Cache-Control": "no-store, no-cache, must-revalidate",
+    })
+
+    try {
+        const authHeader = req.headers.authorization || "";
+        const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
+        if (!token) return res.status(401).json({ error: "Sign in to view your user data." });
+
+        const { data: authData, error: authError } = await supabase.auth.getUser(token);
+    } catch (error) {
+        console.error("Failed:", error.message);
+        return res.status(503).json({ error: "Could not load your user data right now." });
+    }
+    const [{ data: profile, error: profileError }, { data: completions, error: completionsError }] = await Promise.all([
+            supabaseAdmin.from('user-background')
+                .select('title')
+                .eq('uuid', user.id)
+                .maybeSingle(),
+        ]);
+        if (profileError || completionsError) throw profileError || completionsError;
+
+});
+
 app.get("/api/xp", async (req, res) => {
+    res.set({
+        "Cache-Control": "no-store, no-cache, must-revalidate",
+        "Pragma": "no-cache",
+        "Expires": "0",
+        "Vary": "Authorization"
+    });
+
     try {
         const authHeader = req.headers.authorization || "";
         const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
@@ -292,16 +324,21 @@ app.get("/api/xp", async (req, res) => {
         if (authError || !user) return res.status(401).json({ error: "Your session expired. Please sign in again." });
 
         const [{ data: profile, error: profileError }, { data: completions, error: completionsError }] = await Promise.all([
-            supabaseAdmin.from("user-background").select("xp").eq("uuid", user.id).maybeSingle(),
-            supabaseAdmin.from("quiz_completions")
-                .select("quiz_uuid,correct_answers,gradable_questions,xp_awarded,completed_at")
-                .eq("user_uuid", user.id)
-                .order("completed_at", { ascending: false })
+            supabaseAdmin.from('user-background')
+                .select('xp, title')
+                .eq('uuid', user.id)
+                .maybeSingle(),
+
+            supabaseAdmin.from('quiz_completions')
+                .select('quiz_uuid,correct_answers,gradable_questions,xp_awarded,completed_at')
+                .eq('user_uuid', user.id)
+                .order('completed_at', { ascending: false })
         ]);
         if (profileError || completionsError) throw profileError || completionsError;
 
         return res.json({
             xp: Number(profile?.xp || 0),
+            title: String(profile?.title || '').trim() || 'No Title',
             completedQuizzes: (completions || []).length,
             completions: (completions || []).map(row => ({
                 quizUuid: row.quiz_uuid,
@@ -316,6 +353,7 @@ app.get("/api/xp", async (req, res) => {
         return res.status(503).json({ error: "Could not load your XP right now." });
     }
 });
+
 
 app.post("/api/quizzes", async (req, res) => {
     try {
@@ -1031,14 +1069,24 @@ app.post('/auth/getuser', async (req, res) => {
             return res.status(404).json({ error: 'User not found.' })
         }
 
-        const { data: badgeRows, error: badgeError } = await supabaseAdmin
-            .from("user_badges")
-            .select("id,badge_slug,awarded_at,note,badge_catalog(slug,name,description,icon_path)")
-            .eq("user_uuid", userId)
-            .order("awarded_at", { ascending: false });
+        const [{ data: badgeRows, error: badgeError }, { data: backgroundProfile, error: profileError }] = await Promise.all([
+            supabaseAdmin
+                .from("user_badges")
+                .select("id,badge_slug,awarded_at,note,badge_catalog(slug,name,description,icon_path)")
+                .eq("user_uuid", userId)
+                .order("awarded_at", { ascending: false }),
+            supabaseAdmin
+                .from("user-background")
+                .select("title")
+                .eq("uuid", userId)
+                .maybeSingle()
+        ]);
         if (badgeError) console.error("[auth/getuser] Badge lookup failed:", badgeError.message);
+        if (profileError) console.error("[auth/getuser] Profile lookup failed:", profileError.message);
 
-        // Return safe profile data plus public badge display information.
+        const title = String(backgroundProfile?.title || '').trim() || 'No Title';
+
+        // Return safe profile data plus public badge and title display information.
         return res.status(200).json({
             user: {
                 id: user.id,
@@ -1046,6 +1094,8 @@ app.post('/auth/getuser', async (req, res) => {
                 username: user.user_metadata?.username || user.email.split('@')[0],
                 user_metadata: user.user_metadata,
                 created_at: user.created_at,
+                title,
+                profile: { title },
                 badges: (badgeRows || []).map(row => ({ ...row.badge_catalog, awarded_at: row.awarded_at, note: row.note }))
             }
         })

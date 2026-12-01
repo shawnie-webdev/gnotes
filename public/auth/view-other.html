@@ -8,6 +8,7 @@
     <!-- Supabase JS Client via CDN -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="/auth/theme.js"></script>
+    <script src="/auth/theme-experimental.js"></script>
 
     <link rel="stylesheet" href="/master-combined.css">
     <link rel="stylesheet" href="../master-experimental.css">
@@ -142,6 +143,7 @@
 
     <div class="user-info">
         <p>Username: <span id="display-username">Loading...</span></p>
+        <p>Title: <span id="display-title">Loading...</span></p>
         <p>Email: <span id="display-email">Loading...</span></p>
         <p>User ID (UUID): <span id="display-id" style="font-size: 12px; color: #64748b;">Loading...</span></p>
     </div>
@@ -189,6 +191,21 @@
             document.getElementById('display-username').textContent = user.username;
             document.getElementById('display-email').textContent = user.email;
             document.getElementById('display-id').textContent = user.id;
+
+            const profile = user.profile || {};
+            const title =
+                String(
+                profile.title ??
+                user.profile_title ??
+                user.title ??
+                user.user_metadata?.title ??
+                user.raw_user_meta_data?.title ??
+                ''
+                ).trim();
+
+            document.getElementById('display-title').textContent =
+            title || 'No Title';
+            
             const badgeList=document.getElementById('profile-badges-list');
             badgeList.replaceChildren();
             const badges=Array.isArray(user.badges)?user.badges:[];
@@ -199,7 +216,7 @@
                 const text=document.createElement('div');const name=document.createElement('strong');name.textContent=badge.name||'Badge';
                 const desc=document.createElement('small');desc.textContent=badge.description||'Recognition badge';
                 text.append(name,desc);card.append(img,text);badgeList.appendChild(card);
-            });
+            })
 
         } catch (err) {
             console.error('Error:', err);
