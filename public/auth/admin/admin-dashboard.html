@@ -104,13 +104,30 @@
         <div class="title-card"><h2>Badge Management</h2><p>Only Admins can award badges. Select a user above and choose a badge.</p></div>
         <label for="badge-choice">Badge</label>
         <select class="form-input" id="badge-choice">
-          <option value="guide-giver">Study Guide Contributor — shared study guides</option>
-          <option value="quiz-maker">Quiz Creator — made quizzes</option>
-          <option value="study-streak">Study Streak — consistent contributions</option>
-          <option value="community-champion">Community Champion — helped the community</option>
-          <option value="quick-learner">Quick Learner — learning spirit</option>
-          <option value="golden-notes">GoldenNotes Star — special recognition</option>
-          <option value="scavenger-hunt-1">Scavenger Hunt 1</option><option value="scavenger-hunt-2">Scavenger Hunt 2</option><option value="scavenger-hunt-3">Scavenger Hunt 3</option><option value="scavenger-hunt-4">Scavenger Hunt 4</option><option value="scavenger-hunt-5">Scavenger Hunt 5</option>
+          <optgroup label="Study Guide Contributions">
+            <option value="guide-first-steps">First Steps — published your first study guide</option>
+            <option value="guide-knowledge-sharer">Knowledge Sharer — published 5 study guides</option>
+            <option value="guide-pro">Study Guide Pro — published 10 study guides</option>
+            <option value="guide-golden-educator">Golden Educator — published 25 study guides</option>
+            <option value="guide-giver">Study Guide Contributor — shared lots of study guides</option>
+          </optgroup>
+          <optgroup label="Learning & Community">
+            <option value="quiz-maker">Quiz Creator — created quizzes</option>
+            <option value="study-streak">Study Streak — consistent contributions</option>
+            <option value="community-champion">Community Champion — helped the community</option>
+            <option value="quick-learner">Quick Learner — curiosity and learning</option>
+            <option value="golden-notes">GoldenNotes Star — special recognition</option>
+          </optgroup>
+          <optgroup label="Special Recognition">
+            <option value="creator">Developer — helped create GoldenNotes</option>
+          </optgroup>
+          <optgroup label="Scavenger Hunt">
+            <option value="scavenger-hunt-1">Scavenger Hunt 1</option>
+            <option value="scavenger-hunt-2">Scavenger Hunt 2</option>
+            <option value="scavenger-hunt-3">Scavenger Hunt 3</option>
+            <option value="scavenger-hunt-4">Scavenger Hunt 4</option>
+            <option value="scavenger-hunt-5">Scavenger Hunt 5</option>
+          </optgroup>
         </select>
         <label for="badge-note">Optional note</label>
         <textarea class="form-textarea" id="badge-note" rows="2" maxlength="500" placeholder="Why this badge is being awarded"></textarea>
