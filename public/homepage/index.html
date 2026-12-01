@@ -17,7 +17,7 @@
             .maybeSingle();
           if (error) throw error;
           const version = data?.value?.version;
-          if (typeof version === 'string' && /^\\d+\\.\\d+$/.test(version)) {
+          if (typeof version === 'string' && version.split('.').length === 2 && version.split('.').every(part => part.length > 0 && [...part].every(char => char >= '0' && char <= '9'))) {
             document.title = 'GoldenNotes ' + version;
           }
         } catch (error) {
