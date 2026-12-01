@@ -44,6 +44,15 @@
     .quiz-result h2{margin:0 0 8px}
     .quiz-result-score{font-size:2rem;font-weight:850;color:var(--main-gold);margin:8px 0}
     .quiz-result-note{color:var(--secondary-text);line-height:1.6}
+    .quiz-review{display:grid;gap:12px;margin:20px 0}
+    .quiz-review-item{padding:15px;border:1px solid var(--border-color);border-left:4px solid var(--secondary-text);border-radius:12px;background:var(--bg-main)}
+    .quiz-review-item.is-correct{border-left-color:#269b68}
+    .quiz-review-item.is-wrong{border-left-color:#d45d54}
+    .quiz-review-item.is-ungraded{border-left-color:var(--main-gold)}
+    .quiz-review-item h3{font-size:1rem;margin:0 0 10px;line-height:1.45}
+    .quiz-review-status{font-size:.78rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;margin-bottom:7px}
+    .quiz-review-item p{margin:5px 0;line-height:1.5;overflow-wrap:anywhere}
+    .quiz-review-item strong{color:var(--main-text)}
     .quiz-login-note{padding:13px 15px;border:1px solid var(--border-color);border-radius:12px;background:var(--bg-card);margin:14px 0;color:var(--secondary-text)}
     @media(max-width:600px){.quiz-workspace{width:calc(100% - 18px);margin-top:14px}.quiz-heading{border-radius:16px}}
   </style>
@@ -308,6 +317,38 @@
       const note = document.createElement("p");
       note.className = "quiz-result-note";
       note.textContent = data.message + " Your XP total is " + data.xpTotal + ".";
+
+      const review = document.createElement("div");
+      review.className = "quiz-review";
+      (Array.isArray(data.questionResults) ? data.questionResults : []).forEach(item => {
+        const card = document.createElement("article");
+        card.className = "quiz-review-item " + (item.gradable ? (item.correct ? "is-correct" : "is-wrong") : "is-ungraded");
+        const state = document.createElement("div");
+        state.className = "quiz-review-status";
+        state.textContent = item.gradable ? (item.correct ? "✓ Correct" : "✕ Incorrect") : "Not automatically graded";
+        const prompt = document.createElement("h3");
+        prompt.textContent = "Question " + (item.questionIndex + 1) + ": " + item.prompt;
+        card.append(state, prompt);
+        const formatAnswer = value => Array.isArray(value) ? (value.length ? value.join(", ") : "No answer") : (String(value ?? "").trim() || "No answer");
+        const yourAnswer = document.createElement("p");
+        const yourLabel = document.createElement("strong");
+        yourLabel.textContent = "Your answer: ";
+        yourAnswer.append(yourLabel, document.createTextNode(formatAnswer(item.submittedAnswer)));
+        card.append(yourAnswer);
+        if (item.gradable && !item.correct) {
+          const correctAnswer = document.createElement("p");
+          const correctLabel = document.createElement("strong");
+          correctLabel.textContent = "Correct answer: ";
+          correctAnswer.append(correctLabel, document.createTextNode(formatAnswer(item.correctAnswer)));
+          card.append(correctAnswer);
+        } else if (!item.gradable) {
+          const explanation = document.createElement("p");
+          explanation.textContent = "This question type needs manual review and is not included in the score.";
+          card.append(explanation);
+        }
+        review.append(card);
+      });
+
       const retry = document.createElement("button");
       retry.type = "button";
       retry.className = "btn btn-secondary";
@@ -320,7 +361,9 @@
         showQuestion(0);
         form.scrollIntoView({behavior:"smooth",block:"start"});
       });
-      result.append(heading,score,scoreLabel,xp,note,retry);
+      const reviewHeading = document.createElement("h3");
+      reviewHeading.textContent = "Answer review";
+      result.append(heading,score,scoreLabel,xp,note,reviewHeading,review,retry);
       if (data.correct > 0) celebrate(data.correct);
       status.textContent = data.awarded ? "XP added to your dashboard." : "No additional XP was awarded.";
       submit.textContent = "Check answers again";
