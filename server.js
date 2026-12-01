@@ -396,19 +396,33 @@ app.post("/api/quizzes/:uuid/answer", async (req, res) => {
         if (!Array.isArray(submitted)) return res.status(400).json({ error: "Answers must be submitted as a list." });
 
         let correct = 0, gradable = 0;
+        const questionResults = [];
         for (let i = 0; i < (Array.isArray(quiz.questions) ? quiz.questions.length : 0); i++) {
             const q = quiz.questions[i];
-            if (!["single", "multiple", "text"].includes(q.type)) continue;
-
             const rawExpected = Array.isArray(q.answer) ? q.answer : [q.answer ?? ""];
             const expected = rawExpected.map(v => String(v).trim().toLowerCase()).filter(Boolean).sort();
-            if (!expected.length) continue;
-
-            gradable++;
             const actualValue = submitted[i];
-            const actual = (Array.isArray(actualValue) ? actualValue : [actualValue ?? ""])
-                .map(v => String(v).trim().toLowerCase()).filter(Boolean).sort();
-            if (expected.length === actual.length && expected.every((v, n) => v === actual[n])) correct++;
+            const actualValues = (Array.isArray(actualValue) ? actualValue : [actualValue ?? ""])
+                .map(v => String(v).trim()).filter(Boolean);
+            const actual = actualValues.map(v => v.toLowerCase()).sort();
+            const isGradable = ["single", "multiple", "text"].includes(q.type) && expected.length > 0;
+            const isCorrect = isGradable && expected.length === actual.length &&
+                expected.every((v, n) => v === actual[n]);
+
+            if (isGradable) {
+                gradable++;
+                if (isCorrect) correct++;
+            }
+
+            // Correct answers are returned only after an authenticated submission.
+            questionResults.push({
+                questionIndex: i,
+                prompt: String(q.prompt || "Question " + (i + 1)),
+                gradable: isGradable,
+                correct: isGradable ? isCorrect : null,
+                submittedAnswer: Array.isArray(actualValue) ? actualValues : String(actualValue ?? "").trim(),
+                correctAnswer: isGradable ? (Array.isArray(q.answer) ? q.answer : q.answer) : null
+            });
         }
 
         const xpForThisAttempt = correct * 10;
@@ -433,6 +447,7 @@ app.post("/api/quizzes/:uuid/answer", async (req, res) => {
             xpTotal: Number(award.xp_total || 0),
             xpPerCorrectAnswer: 10,
             alreadyCompleted: !award.awarded,
+            questionResults,
             message: gradable
                 ? (award.awarded ? "Your answers have been checked and your XP has been added." : "Your answers have been checked. You already earned XP for this quiz, so this attempt did not add more.")
                 : "Your answers have been checked, but this quiz has no automatically gradable questions."
