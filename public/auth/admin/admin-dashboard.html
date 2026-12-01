@@ -155,7 +155,7 @@
           <h3>Website Version</h3>
           <p>Set the public-facing version number and release/build label.</p>
           <label for="website-version">Version
-            <input class="form-input" id="website-version" type="text" maxlength="16" pattern="[0-9]+\\.[0-9]+" placeholder="1.2" autocomplete="off">
+            <input class="form-input" id="website-version" type="text" maxlength="16" pattern="[0-9]+\.[0-9]+" placeholder="1.2" autocomplete="off">
           </label>
           <label for="website-build">Build
             <input class="form-input" id="website-build" type="text" maxlength="120" placeholder="PRODUCTION RELEASE 1.5 (ANIMATION OVERHAUL)" autocomplete="off">
@@ -568,7 +568,7 @@
     const version = $('website-version').value.trim();
     const build = $('website-build').value.trim();
     const statusEl = $('website-version-status');
-    if (!/^\\d+\\.\\d+$/.test(version)) {
+    if (!/^\d+\.\d+$/.test(version)) {
       statusEl.textContent = 'Version must use the format 1.2 (numbers separated by one dot).';
       $('website-version').focus();
       return;
