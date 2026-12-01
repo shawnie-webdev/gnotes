@@ -1118,3 +1118,84 @@ a:hover {
         z-index: 1005;
     }
 }
+
+
+/* --------------------------------------------------------------------------
+   9. GOLDENNOTES MOTION OVERHAUL
+   Subtle, consistent motion with reduced-motion support.
+   -------------------------------------------------------------------------- */
+:root {
+    --gn-motion-fast: 160ms;
+    --gn-motion-medium: 240ms;
+    --gn-motion-slow: 420ms;
+    --gn-ease: cubic-bezier(.2, .75, .25, 1);
+}
+
+@keyframes gn-page-enter {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes gn-soft-pop {
+    0% { opacity: 0; transform: scale(.985) translateY(6px); }
+    100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+body {
+    animation: gn-page-enter var(--gn-motion-slow) var(--gn-ease) both;
+}
+
+main, .container, .dashboard-container, .settings-card, .quiz-heading {
+    animation: gn-soft-pop 480ms var(--gn-ease) both;
+}
+
+a, button, .btn, input, select, textarea,
+.top-header, .dropdown-content, .card, .quiz-question,
+.settings-row, .announcement-card {
+    transition:
+        color var(--gn-motion-fast) ease,
+        background-color var(--gn-motion-fast) ease,
+        border-color var(--gn-motion-fast) ease,
+        box-shadow var(--gn-motion-medium) var(--gn-ease),
+        transform var(--gn-motion-medium) var(--gn-ease),
+        opacity var(--gn-motion-medium) ease;
+}
+
+.btn, button {
+    transform: translateY(0);
+}
+
+.btn:hover:not(:disabled), button:hover:not(:disabled) {
+    transform: translateY(-2px);
+}
+
+.btn:active:not(:disabled), button:active:not(:disabled) {
+    transform: translateY(0) scale(.985);
+}
+
+a:not(.btn):hover {
+    text-underline-offset: 4px;
+}
+
+.card:hover, .quiz-question:hover, .settings-card:hover,
+.announcement-card:hover {
+    box-shadow: 0 12px 28px rgba(0, 0, 0, .12);
+}
+
+.top-header {
+    animation: gn-page-enter 380ms var(--gn-ease) both;
+}
+
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--main-gold) 75%, transparent);
+    outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+        transition-duration: .01ms !important;
+    }
+}
