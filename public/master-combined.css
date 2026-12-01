@@ -1141,12 +1141,22 @@ a:hover {
     100% { opacity: 1; transform: scale(1) translateY(0); }
 }
 
-body {
-    animation: gn-page-enter var(--gn-motion-slow) var(--gn-ease) both;
+@keyframes gn-page-exit {
+    from { opacity: 1; transform: translateY(0) scale(1); }
+    to { opacity: 0; transform: translateY(-8px) scale(.99); }
 }
 
-main, .container, .dashboard-container, .settings-card, .quiz-heading {
-    animation: gn-soft-pop 480ms var(--gn-ease) both;
+@keyframes gn-element-exit {
+    to { opacity: 0; transform: translateY(5px); }
+}
+
+.gn-motion-enter {
+    animation: gn-soft-pop var(--gn-motion-duration, 360ms) var(--gn-ease) both;
+}
+
+body.gn-motion-exit {
+    pointer-events: none;
+    animation: gn-page-exit var(--gn-exit-duration, 300ms) ease-in both;
 }
 
 a, button, .btn, input, select, textarea,
@@ -1182,8 +1192,8 @@ a:not(.btn):hover {
     box-shadow: 0 12px 28px rgba(0, 0, 0, .12);
 }
 
-.top-header {
-    animation: gn-page-enter 380ms var(--gn-ease) both;
+.top-header.gn-motion-enter {
+    animation-name: gn-page-enter;
 }
 
 :where(a, button, input, select, textarea, [tabindex]):focus-visible {
