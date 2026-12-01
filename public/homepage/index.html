@@ -5,28 +5,26 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>GoldenNotes</title>
     <script>
-      // Apply the version configured by an administrator to the browser tab title.
+      // Load only the public version fields from the server (site_settings stays private).
       window.addEventListener('DOMContentLoaded', async () => {
+        const versionLabel = document.getElementById('homepage-version-label');
         try {
-          const client = window.GoldenNotesConfig?.initClient?.() || window.supabaseClient;
-          if (!client) return;
-          const { data, error } = await client
-            .from('site_settings')
-            .select('value')
-            .eq('key', 'website_version')
-            .maybeSingle();
-          if (error) throw error;
-          const version = data?.value?.version;
-          const build = data?.value?.build;
-          if (typeof version === 'string' && version.split('.').length === 2 && version.split('.').every(part => part.length > 0 && [...part].every(char => char >= '0' && char <= '9'))) {
+          const response = await fetch('/api/public-version', { cache: 'no-store' });
+          if (!response.ok) throw new Error('HTTP ' + response.status);
+          const data = await response.json();
+          const version = data?.version;
+          const build = data?.build;
+          if (typeof version === 'string' && /^\\d+\\.\\d+$/.test(version)) {
             document.title = 'GoldenNotes ' + version;
-            const versionLabel = document.getElementById('homepage-version-label');
             if (versionLabel) {
               versionLabel.textContent = '-- GOLDENNOTES ' + version + (typeof build === 'string' && build.trim() ? ' · ' + build.trim() : '') + ' --';
             }
+          } else if (versionLabel) {
+            versionLabel.textContent = '-- GOLDENNOTES VERSION UNAVAILABLE --';
           }
         } catch (error) {
           console.warn('Could not load the public website version:', error.message || error);
+          if (versionLabel) versionLabel.textContent = '-- GOLDENNOTES VERSION UNAVAILABLE --';
         }
       });
     </script>
