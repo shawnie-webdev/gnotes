@@ -588,7 +588,7 @@ app.get("/api/public-version", async (req, res) => {
 
         const saved = data?.value && typeof data.value === "object" ? data.value : {};
         const version = typeof saved.version === "string" &&
-            /^\\d+\\.\\d+$/.test(saved.version) ? saved.version : null;
+            /^\d+\.\d+$/.test(saved.version) ? saved.version : null;
         const build = typeof saved.build === "string" ? saved.build.trim().slice(0, 120) : "";
 
         res.set("Cache-Control", "no-store");
