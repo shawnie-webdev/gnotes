@@ -17,8 +17,13 @@
             .maybeSingle();
           if (error) throw error;
           const version = data?.value?.version;
+          const build = data?.value?.build;
           if (typeof version === 'string' && version.split('.').length === 2 && version.split('.').every(part => part.length > 0 && [...part].every(char => char >= '0' && char <= '9'))) {
             document.title = 'GoldenNotes ' + version;
+            const versionLabel = document.getElementById('homepage-version-label');
+            if (versionLabel) {
+              versionLabel.textContent = '-- GOLDENNOTES ' + version + (typeof build === 'string' && build.trim() ? ' · ' + build.trim() : '') + ' --';
+            }
           }
         } catch (error) {
           console.warn('Could not load the public website version:', error.message || error);
@@ -101,7 +106,7 @@
                 <span>🧑‍🎓</span> See Tasks
             </a></div>
         <h5><strong>Copyright © 2026 The GoldenNotes Team. All rights reserved.</strong></h5>
-        <h5><strong>-- PRODUCTION_RELEASE_ALPHA V1.3.5 --</strong></h5>
+        <h5><strong id="homepage-version-label">-- GOLDENNOTES VERSION --</strong></h5>
     </section>
 
     <!-- What's New Section -->
