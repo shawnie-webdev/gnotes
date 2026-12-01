@@ -3,7 +3,31 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>GoldenNotes v1.1</title>
+    <title>GoldenNotes</title>
+    <script>
+      // Load only the public version fields from the server (site_settings stays private).
+      window.addEventListener('DOMContentLoaded', async () => {
+        const versionLabel = document.getElementById('homepage-version-label');
+        try {
+          const response = await fetch('/api/public-version', { cache: 'no-store' });
+          if (!response.ok) throw new Error('HTTP ' + response.status);
+          const data = await response.json();
+          const version = data?.version;
+          const build = data?.build;
+          if (typeof version === 'string' && /^\d+\.\d+$/.test(version)) {
+            document.title = 'GoldenNotes ' + version;
+            if (versionLabel) {
+              versionLabel.textContent = '-- GOLDENNOTES ' + version + (typeof build === 'string' && build.trim() ? ' · ' + build.trim() : '') + ' --';
+            }
+          } else if (versionLabel) {
+            versionLabel.textContent = '-- GOLDENNOTES VERSION UNAVAILABLE --';
+          }
+        } catch (error) {
+          console.warn('Could not load the public website version:', error.message || error);
+          if (versionLabel) versionLabel.textContent = '-- GOLDENNOTES VERSION UNAVAILABLE --';
+        }
+      });
+    </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 
     <!-- Supabase JS Client via CDN -->
@@ -80,7 +104,7 @@
                 <span>🧑‍🎓</span> See Tasks
             </a></div>
         <h5><strong>Copyright © 2026 The GoldenNotes Team. All rights reserved.</strong></h5>
-        <h5><strong>-- PRODUCTION_RELEASE_ALPHA V1.3.5 --</strong></h5>
+        <h5><strong id="homepage-version-label">-- GOLDENNOTES VERSION --</strong></h5>
     </section>
 
     <!-- What's New Section -->

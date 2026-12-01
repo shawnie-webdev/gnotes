@@ -434,19 +434,33 @@ app.post("/api/quizzes/:uuid/answer", async (req, res) => {
         if (!Array.isArray(submitted)) return res.status(400).json({ error: "Answers must be submitted as a list." });
 
         let correct = 0, gradable = 0;
+        const questionResults = [];
         for (let i = 0; i < (Array.isArray(quiz.questions) ? quiz.questions.length : 0); i++) {
             const q = quiz.questions[i];
-            if (!["single", "multiple", "text"].includes(q.type)) continue;
-
             const rawExpected = Array.isArray(q.answer) ? q.answer : [q.answer ?? ""];
             const expected = rawExpected.map(v => String(v).trim().toLowerCase()).filter(Boolean).sort();
-            if (!expected.length) continue;
-
-            gradable++;
             const actualValue = submitted[i];
-            const actual = (Array.isArray(actualValue) ? actualValue : [actualValue ?? ""])
-                .map(v => String(v).trim().toLowerCase()).filter(Boolean).sort();
-            if (expected.length === actual.length && expected.every((v, n) => v === actual[n])) correct++;
+            const actualValues = (Array.isArray(actualValue) ? actualValue : [actualValue ?? ""])
+                .map(v => String(v).trim()).filter(Boolean);
+            const actual = actualValues.map(v => v.toLowerCase()).sort();
+            const isGradable = ["single", "multiple", "text"].includes(q.type) && expected.length > 0;
+            const isCorrect = isGradable && expected.length === actual.length &&
+                expected.every((v, n) => v === actual[n]);
+
+            if (isGradable) {
+                gradable++;
+                if (isCorrect) correct++;
+            }
+
+            // Correct answers are returned only after an authenticated submission.
+            questionResults.push({
+                questionIndex: i,
+                prompt: String(q.prompt || "Question " + (i + 1)),
+                gradable: isGradable,
+                correct: isGradable ? isCorrect : null,
+                submittedAnswer: Array.isArray(actualValue) ? actualValues : String(actualValue ?? "").trim(),
+                correctAnswer: isGradable ? (Array.isArray(q.answer) ? q.answer : q.answer) : null
+            });
         }
 
         const xpForThisAttempt = correct * 10;
@@ -471,6 +485,7 @@ app.post("/api/quizzes/:uuid/answer", async (req, res) => {
             xpTotal: Number(award.xp_total || 0),
             xpPerCorrectAnswer: 10,
             alreadyCompleted: !award.awarded,
+            questionResults,
             message: gradable
                 ? (award.awarded ? "Your answers have been checked and your XP has been added." : "Your answers have been checked. You already earned XP for this quiz, so this attempt did not add more.")
                 : "Your answers have been checked, but this quiz has no automatically gradable questions."
@@ -612,6 +627,30 @@ const supabaseAdmin = createClient(
     SUPABASE_URL,
     SUPABASE_SERVICE_ROLE_KEY
 );
+
+// Public, read-only endpoint for the homepage release label.
+// Keep site_settings private; only expose the two fields intended for visitors.
+app.get("/api/public-version", async (req, res) => {
+    try {
+        const { data, error } = await supabaseAdmin
+            .from("site_settings")
+            .select("value")
+            .eq("key", "website_version")
+            .maybeSingle();
+        if (error) throw error;
+
+        const saved = data?.value && typeof data.value === "object" ? data.value : {};
+        const version = typeof saved.version === "string" &&
+            /^\d+\.\d+$/.test(saved.version) ? saved.version : null;
+        const build = typeof saved.build === "string" ? saved.build.trim().slice(0, 120) : "";
+
+        res.set("Cache-Control", "no-store");
+        return res.json({ version, build });
+    } catch (error) {
+        console.error("[website-version] public lookup failed:", error.message);
+        return res.status(503).json({ error: "Website version is temporarily unavailable." });
+    }
+});
 
 const CORKBOARD_STICKER_BUCKET = "corkboard-stickers";
 const CORKBOARD_STICKER_LIMIT = 3.5 * 1024 * 1024;

@@ -238,6 +238,70 @@
         autoInit();
     }
 
+    // Randomized page and element transitions: each entrance/exit lasts 0.1–0.6s.
+    function installRandomMotion() {
+        if (global.__gnRandomMotionInstalled) return;
+        global.__gnRandomMotionInstalled = true;
+
+        const reducedMotion = global.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        if (reducedMotion) return;
+
+        const randomDuration = () => (100 + Math.random() * 500).toFixed(0) + 'ms';
+
+        function animateEntrance() {
+            const selector = [
+                '.top-header',
+                'main',
+                'main > section',
+                'main > article',
+                'main > .card',
+                '.container > .card',
+                '.dashboard-container > *',
+                '.settings-card',
+                '.quiz-heading',
+                '.announcement-card'
+            ].join(',');
+            const elements = [...document.querySelectorAll(selector)];
+            elements.forEach((element, index) => {
+                if (element.dataset.gnMotionEntered) return;
+                element.dataset.gnMotionEntered = 'true';
+                element.style.setProperty('--gn-motion-duration', randomDuration());
+                // Small randomized stagger keeps groups from appearing all at once.
+                element.style.animationDelay = (Math.random() * 140).toFixed(0) + 'ms';
+                element.classList.add('gn-motion-enter');
+            });
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', animateEntrance, { once: true });
+        } else {
+            animateEntrance();
+        }
+
+        // Fade/slide out before navigating to another same-site page.
+        document.addEventListener('click', event => {
+            const link = event.target.closest?.('a[href]');
+            if (!link || event.defaultPrevented || event.button !== 0 ||
+                event.metaKey || event.ctrlKey || event.shiftKey || event.altKey ||
+                link.target === '_blank' || link.hasAttribute('download')) return;
+
+            let destination;
+            try { destination = new URL(link.href, location.href); } catch { return; }
+            if (destination.origin !== location.origin ||
+                destination.pathname === location.pathname && destination.search === location.search ||
+                destination.hash && destination.pathname === location.pathname &&
+                    destination.search === location.search) return;
+
+            event.preventDefault();
+            const duration = randomDuration();
+            document.body.style.setProperty('--gn-exit-duration', duration);
+            document.body.classList.add('gn-motion-exit');
+            global.setTimeout(() => { location.href = destination.href; }, Number.parseInt(duration, 10));
+        }, true);
+    }
+
+    installRandomMotion();
+
     // Keep the Quiz entry available in every page using the shared theme script.
     function addQuizNavigation() {
         document.querySelectorAll('.dropdown-content').forEach(menu => {

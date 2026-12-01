@@ -104,13 +104,30 @@
         <div class="title-card"><h2>Badge Management</h2><p>Only Admins can award badges. Select a user above and choose a badge.</p></div>
         <label for="badge-choice">Badge</label>
         <select class="form-input" id="badge-choice">
-          <option value="guide-giver">Study Guide Contributor — shared study guides</option>
-          <option value="quiz-maker">Quiz Creator — made quizzes</option>
-          <option value="study-streak">Study Streak — consistent contributions</option>
-          <option value="community-champion">Community Champion — helped the community</option>
-          <option value="quick-learner">Quick Learner — learning spirit</option>
-          <option value="golden-notes">GoldenNotes Star — special recognition</option>
-          <option value="scavenger-hunt-1">Scavenger Hunt 1</option><option value="scavenger-hunt-2">Scavenger Hunt 2</option><option value="scavenger-hunt-3">Scavenger Hunt 3</option><option value="scavenger-hunt-4">Scavenger Hunt 4</option><option value="scavenger-hunt-5">Scavenger Hunt 5</option>
+          <optgroup label="Study Guide Contributions">
+            <option value="guide-first-steps">First Steps — published your first study guide</option>
+            <option value="guide-knowledge-sharer">Knowledge Sharer — published 5 study guides</option>
+            <option value="guide-pro">Study Guide Pro — published 10 study guides</option>
+            <option value="guide-golden-educator">Golden Educator — published 25 study guides</option>
+            <option value="guide-giver">Study Guide Contributor — shared lots of study guides</option>
+          </optgroup>
+          <optgroup label="Learning & Community">
+            <option value="quiz-maker">Quiz Creator — created quizzes</option>
+            <option value="study-streak">Study Streak — consistent contributions</option>
+            <option value="community-champion">Community Champion — helped the community</option>
+            <option value="quick-learner">Quick Learner — curiosity and learning</option>
+            <option value="golden-notes">GoldenNotes Star — special recognition</option>
+          </optgroup>
+          <optgroup label="Special Recognition">
+            <option value="creator">Developer — helped create GoldenNotes</option>
+          </optgroup>
+          <optgroup label="Scavenger Hunt">
+            <option value="scavenger-hunt-1">Scavenger Hunt 1</option>
+            <option value="scavenger-hunt-2">Scavenger Hunt 2</option>
+            <option value="scavenger-hunt-3">Scavenger Hunt 3</option>
+            <option value="scavenger-hunt-4">Scavenger Hunt 4</option>
+            <option value="scavenger-hunt-5">Scavenger Hunt 5</option>
+          </optgroup>
         </select>
         <label for="badge-note">Optional note</label>
         <textarea class="form-textarea" id="badge-note" rows="2" maxlength="500" placeholder="Why this badge is being awarded"></textarea>
@@ -151,6 +168,18 @@
           <button class="btn btn-secondary" id="load-site-settings" type="button">Site settings</button>
         </div>
         <div id="advanced-admin-output" class="card" aria-live="polite">Choose a tool to load its data.</div>
+        <div id="website-version-panel" class="card" hidden>
+          <h3>Website Version</h3>
+          <p>Set the public-facing version number and release/build label.</p>
+          <label for="website-version">Version
+            <input class="form-input" id="website-version" type="text" maxlength="16" pattern="[0-9]+\.[0-9]+" placeholder="1.2" autocomplete="off">
+          </label>
+          <label for="website-build">Build
+            <input class="form-input" id="website-build" type="text" maxlength="120" placeholder="PRODUCTION RELEASE 1.5 (ANIMATION OVERHAUL)" autocomplete="off">
+          </label>
+          <button class="btn btn-primary" id="save-website-version" type="button">Save Website Version</button>
+          <p id="website-version-status" role="status" aria-live="polite"></p>
+        </div>
         <div id="site-settings-editor" class="card" hidden>
           <h3>Update a site setting</h3>
           <label for="site-setting-key">Setting key <input class="form-input" id="site-setting-key" maxlength="64" placeholder="maintenance_notice"></label>
@@ -538,6 +567,47 @@
   $('load-reports').addEventListener('click', async () => { try { showAdminJson((await api('reports-list')).reports || []); } catch (e) { setStatus(e.message, true); } });
   $('load-quizzes').addEventListener('click', async () => { try { const quizzes = (await api('quiz-list')).quizzes || []; advancedOutput.replaceChildren(); quizzes.forEach(q => { const row = document.createElement('div'); row.className = 'content-management-row'; const label = document.createElement('span'); label.textContent = (q.metadata?.title || 'Untitled quiz') + ' · ' + q.uuid + ' · ' + (q.difficulty || 'medium'); const del = document.createElement('button'); del.className = 'btn btn-danger'; del.type = 'button'; del.textContent = 'Delete'; del.addEventListener('click', async () => { if (!confirm('Delete this quiz permanently?')) return; try { const result = await api('quiz-delete', { itemId: q.uuid }); setStatus(result.message); $('load-quizzes').click(); } catch (e) { setStatus(e.message, true); } }); row.append(label, del); advancedOutput.appendChild(row); }); if (!quizzes.length) advancedOutput.textContent = 'No quizzes found.'; } catch (e) { setStatus(e.message, true); } });
   $('load-site-settings').addEventListener('click', async () => { try { const settings = (await api('settings-list')).settings || []; $('site-settings-editor').hidden = false; showAdminJson(settings); } catch (e) { setStatus(e.message, true); } });
+  async function loadWebsiteVersion() {
+    const statusEl = $('website-version-status');
+    statusEl.textContent = 'Loading saved version…';
+    try {
+      const settings = (await api('settings-list')).settings || [];
+      const saved = settings.find(setting => setting.key === 'website_version')?.value || {};
+      $('website-version').value = typeof saved.version === 'string' ? saved.version : '';
+      $('website-build').value = typeof saved.build === 'string' ? saved.build : '';
+      statusEl.textContent = 'Loaded saved website version.';
+    } catch (error) {
+      statusEl.textContent = error.message || String(error);
+    }
+  }
+
+  $('save-website-version').addEventListener('click', async () => {
+    const version = $('website-version').value.trim();
+    const build = $('website-build').value.trim();
+    const statusEl = $('website-version-status');
+    if (!/^\d+\.\d+$/.test(version)) {
+      statusEl.textContent = 'Version must use the format 1.2 (numbers separated by one dot).';
+      $('website-version').focus();
+      return;
+    }
+    if (!build || build.length > 120) {
+      statusEl.textContent = 'Enter a build label (up to 120 characters).';
+      $('website-build').focus();
+      return;
+    }
+    const button = $('save-website-version');
+    button.disabled = true;
+    statusEl.textContent = 'Saving…';
+    try {
+      const result = await api('settings-update', { key: 'website_version', value: { version, build } });
+      statusEl.textContent = result.message || 'Website version saved.';
+    } catch (error) {
+      statusEl.textContent = error.message || String(error);
+    } finally {
+      button.disabled = false;
+    }
+  });
+
   $('save-site-setting').addEventListener('click', async () => { try { const key = $('site-setting-key').value.trim(); const value = JSON.parse($('site-setting-value').value || 'null'); const result = await api('settings-update', { key, value }); setStatus(result.message); $('load-site-settings').click(); } catch (e) { setStatus(e.message || 'Value must be valid JSON.', true); } });
 
   $('lists-see').addEventListener('click', loadUsers);
@@ -593,7 +663,12 @@
     try {
       const result = await api('whoami');
       currentRank = result.rank;
-      if (currentRank === 'Admin') { $('badge-management').hidden = false; $('scavenger-code-management').hidden = false; }
+      if (currentRank === 'Admin') {
+        $('badge-management').hidden = false;
+        $('scavenger-code-management').hidden = false;
+        $('website-version-panel').hidden = false;
+        await loadWebsiteVersion();
+      }
       $('badge').disabled = currentRank !== 'Admin';
       if (currentRank !== 'Admin') {
         $('change-user-rank').disabled = true;
