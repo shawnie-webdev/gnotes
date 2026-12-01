@@ -575,6 +575,30 @@ const supabaseAdmin = createClient(
     SUPABASE_SERVICE_ROLE_KEY
 );
 
+// Public, read-only endpoint for the homepage release label.
+// Keep site_settings private; only expose the two fields intended for visitors.
+app.get("/api/public-version", async (req, res) => {
+    try {
+        const { data, error } = await supabaseAdmin
+            .from("site_settings")
+            .select("value")
+            .eq("key", "website_version")
+            .maybeSingle();
+        if (error) throw error;
+
+        const saved = data?.value && typeof data.value === "object" ? data.value : {};
+        const version = typeof saved.version === "string" &&
+            /^\\d+\\.\\d+$/.test(saved.version) ? saved.version : null;
+        const build = typeof saved.build === "string" ? saved.build.trim().slice(0, 120) : "";
+
+        res.set("Cache-Control", "no-store");
+        return res.json({ version, build });
+    } catch (error) {
+        console.error("[website-version] public lookup failed:", error.message);
+        return res.status(503).json({ error: "Website version is temporarily unavailable." });
+    }
+});
+
 const CORKBOARD_STICKER_BUCKET = "corkboard-stickers";
 const CORKBOARD_STICKER_LIMIT = 3.5 * 1024 * 1024;
 const CORKBOARD_STICKER_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"];
