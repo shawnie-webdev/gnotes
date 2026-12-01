@@ -3,7 +3,28 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>GoldenNotes v1.1</title>
+    <title>GoldenNotes</title>
+    <script>
+      // Apply the version configured by an administrator to the browser tab title.
+      window.addEventListener('DOMContentLoaded', async () => {
+        try {
+          const client = window.GoldenNotesConfig?.initClient?.() || window.supabaseClient;
+          if (!client) return;
+          const { data, error } = await client
+            .from('site_settings')
+            .select('value')
+            .eq('key', 'website_version')
+            .maybeSingle();
+          if (error) throw error;
+          const version = data?.value?.version;
+          if (typeof version === 'string' && /^\\d+\\.\\d+$/.test(version)) {
+            document.title = 'GoldenNotes ' + version;
+          }
+        } catch (error) {
+          console.warn('Could not load the public website version:', error.message || error);
+        }
+      });
+    </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 
     <!-- Supabase JS Client via CDN -->
