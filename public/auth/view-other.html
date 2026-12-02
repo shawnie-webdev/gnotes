@@ -11,7 +11,7 @@
     <script src="/auth/theme-experimental.js"></script>
 
     <link rel="stylesheet" href="/master-combined.css">
-    <link rel="stylesheet" href="../master-experimental.css">
+    <link rel="stylesheet" href="/master-experimental.css">
     <style>
         .dashboard-container {
             max-width: 800px;
@@ -143,11 +143,11 @@
 
     <div class="user-info">
         <p>Username: <span id="display-username">Loading...</span></p>
-        <p>Title: <span id="display-title">Loading...</span></p>
-        <p>Email: <span id="display-email" style="color: red;">Loading...</span></p>
+        <p>Title: <span id="display-title" style="color: goldenrod;">Loading...</span></p>
+        <p>Email: <span id="display-email">Loading...</span></p>
         <p>User ID (UUID): <span id="display-id" style="font-size: 12px; color: #64748b;">Loading...</span></p>
-        <p>Total XP: <span id="display-xp">Loading...</span></p>
-    </div>
+        <p>Total XP: <span id="display-xp" style= "color: rgb(45, 153, 196);">Loading...</span> / 1,000,000</p>
+    </div>  
 
     <section class="card" id="profile-badges" style="margin-top:22px">
         <h2>Badges</h2>
@@ -206,19 +206,19 @@
                 ).trim();
 
             const xp =
-            Number(
+                Number(
                 profile.xp ??
                 user.profile_xp ??
                 user.xp ??
                 user.user_metadata?.xp ??
                 user.raw_user_meta_data?.xp ??
                 ''
-                ).trim();
+                );
 
             document.getElementById('display-title').textContent =
             title || 'No Title';
             document.getElementById('display-xp').textContent =
-            xp || '0';
+            xp || 0;
 
             const badgeList=document.getElementById('profile-badges-list');
             badgeList.replaceChildren();

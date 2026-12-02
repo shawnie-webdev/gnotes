@@ -221,11 +221,11 @@
                 <p style="margin:0;color:var(--secondary-text)">Earn 10 XP for every correct quiz answer. Each quiz rewards you only once.</p>
             </div>
             <div style="text-align:right;min-width:110px">
-                <strong id="xp-total" style="display:block;font-size:2.2rem;color:var(--main-gold);line-height:1.1">—</strong>
-                <span style="color:var(--muted-text);font-size:13px">total XP</span>
+                <strong id="xp-total" style="display:block;font-size:2.2rem;color:var(--main-gold);line-height:1.1">—</strong> 
+                <span style="color:var(--muted-text);font-size:13px">Total XP</span>
             </div>
             <div style="text-align:right;min-width:110px">
-                <strong id="title" style="display:block;font-size:1.4rem;color:var(--main-text);line-height:1.1">—</strong>
+                <strong id="title" style="display:block;font-size:2.2rem; color: goldenrod;line-height:1.1">—</strong>
                 <span style="color:var(--muted-text);font-size:13px">Current Title</span>
             </div>
         </div>
@@ -450,7 +450,7 @@
           });
           const data = await response.json().catch(() => ({}));
           if (!response.ok) throw new Error(data.error || 'Could not load XP.');
-          showText($('xp-total'), Number(data.xp || 0).toLocaleString());
+          showText($('xp-total'), Number(data.xp || 0).toLocaleString() + ' / 1,000,000');
           showText($('xp-completed'), (data.completedQuizzes || 0) + ' quizzes completed · XP rewards are one-time per quiz.');
           showText($('title'), String(data.title || '').trim() || 'No Title');
         } catch (error) {
