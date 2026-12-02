@@ -168,8 +168,75 @@
             background-color: #d5d5d5;
         }
 
-    
-        .gn-badge-grid{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px}.gn-badge-card{display:flex;align-items:center;gap:12px;background:var(--secondary-navy);border:1px solid var(--border-color);border-radius:12px;padding:12px;min-width:210px;max-width:100%}.gn-badge-card img{width:68px;height:68px;object-fit:contain;flex-shrink:0}.gn-badge-card strong{display:block}.gn-badge-card small{display:block;color:var(--muted-text);font-size:12px}.gn-badge-empty{color:var(--muted-text)}.gn-award-popup .popup-card{background:var(--bg-card);color:var(--main-text);border:1px solid var(--main-gold);}.gn-award-popup img{width:110px;height:110px;object-fit:contain;margin:0 auto 12px}.gn-award-popup h2{color:var(--main-text)}.gn-award-popup p{color:var(--secondary-text)}
+
+      #my-badges { position: relative; }
+      .gn-badges-toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 0;
+        color: var(--main-text);
+        background: transparent;
+        border: 0;
+        font: inherit;
+        cursor: pointer;
+      }
+      .gn-badges-chevron { transition: transform 180ms ease; }
+      .gn-badges-dropdown {
+        max-height: 0;
+        overflow: hidden;
+        opacity: 0;
+        visibility: hidden;
+        transform: translateY(-8px);
+        transition: max-height 350ms ease, opacity 180ms ease, transform 180ms ease, visibility 180ms;
+      }
+      #my-badges:hover .gn-badges-dropdown,
+      #my-badges:focus-within .gn-badges-dropdown,
+      #my-badges[data-open="true"] .gn-badges-dropdown {
+        max-height: 1600px;
+        opacity: 1;
+        visibility: visible;
+        transform: translateY(0);
+      }
+      #my-badges:hover .gn-badges-chevron,
+      #my-badges:focus-within .gn-badges-chevron,
+      #my-badges[data-open="true"] .gn-badges-chevron { transform: rotate(180deg); }
+      .gn-badge-grid {
+        display: grid;
+        gap: 10px;
+        margin: 12px 0 0;
+        padding: 0 0 0 2.25rem;
+      }
+      .gn-badge-item { padding-left: 4px; }
+      .gn-badge-card {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        background: var(--secondary-navy);
+        border: 1px solid var(--border-color);
+        border-radius: 12px;
+        padding: 12px;
+        max-width: 100%;
+      }
+      .gn-badge-card img { width: 68px; height: 68px; object-fit: contain; flex-shrink: 0; }
+      .gn-badge-card strong { display: block; }
+      .gn-badge-card small { display: block; color: var(--muted-text); font-size: 12px; }
+      .gn-badge-empty { color: var(--muted-text); }
+      #my-badges:hover .gn-badge-item,
+      #my-badges:focus-within .gn-badge-item,
+      #my-badges[data-open="true"] .gn-badge-item {
+        animation: gn-badge-drop 360ms both;
+        animation-delay: calc(var(--badge-index, 0) * 50ms);
+      }
+      @keyframes gn-badge-drop {
+        from { opacity: 0; transform: translateY(-8px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .gn-badges-dropdown, .gn-badges-chevron { transition: none; }
+        #my-badges .gn-badge-item { animation: none !important; }
+      }
+      .gn-award-popup .popup-card{background:var(--bg-card);color:var(--main-text);border:1px solid var(--main-gold);}.gn-award-popup img{width:110px;height:110px;object-fit:contain;margin:0 auto 12px}.gn-award-popup h2{color:var(--main-text)}.gn-award-popup p{color:var(--secondary-text)}
 </style>
 </head>
 <body>
@@ -233,15 +300,21 @@
         <a href="/quiz" class="btn btn-secondary" style="margin-top:12px">Explore quizzes</a>
     </section>
     <section class="card" id="my-badges" style="margin-top:22px">
-        <h2>Badges</h2>
+      <h2 style="margin-top:0"><button type="button" class="gn-badges-toggle" id="badges-toggle" aria-expanded="false" aria-controls="my-badges-list">Badges <span class="gn-badges-chevron" aria-hidden="true">▾</span></button></h2>
         <p>Recognition awarded by GoldenNotes admins.</p>
-        <div id="my-badges-list" class="gn-badge-grid" aria-live="polite">Loading badges…</div>
+      <div class="gn-badges-dropdown">
+        <ol id="my-badges-list" class="gn-badge-grid" aria-label="Your badges" aria-live="polite">
+          <li class="gn-badge-empty">Loading badges…</li>
+        </ol>
+      </div>
     </section>
     <div class="dashboard-actions">
         <a href="/dashboard/settings" class="btn btn-primary">Open Settings</a>
         <button type="button" class="btn btn-secondary" id="change-password-btn">Change Password</button>
     </div>
+  </div>
 
+  <div class="dashboard-container">
     <h1><br></h1>
     <div class="card">
         <h2>Search for users (SMC Email)</h2>
@@ -265,12 +338,16 @@
 
 <!-- Badge-award notification popup -->
 <div id="badgeAwardPopup" class="popup-overlay gn-award-popup" role="dialog" aria-modal="true" aria-labelledby="badge-award-title">
-  <div class="popup-card">
-    <img id="badge-award-icon" src="" alt="Badge icon">
-    <h2 id="badge-award-title">New Badge!</h2>
-    <p id="badge-award-description"></p>
-    <div class="popup-buttons"><button type="button" class="btn btn-primary" id="badge-award-close">Awesome!</button></div>
-  </div>
+  <select id="badge-award-container" style="display:none">
+    <option id="badge-award-container-dropdown" value="">
+      <div class="popup-card">
+        <img id="badge-award-icon" src="" alt="Badge icon">
+        <h2 id="badge-award-title">New Badge!</h2>
+        <p id="badge-award-description"></p>
+        <div class="popup-buttons"><button type="button" class="btn btn-primary" id="badge-award-close">Awesome!</button></div>
+      </div>
+    </option>
+  </select>
 </div>
 
 <!-- The GoldenNotes Welcome Popup -->
@@ -408,14 +485,16 @@
           if (error) throw error;
           const rows = (data || []).map(row => ({...row.badge_catalog, id:row.id, awarded_at:row.awarded_at, note:row.note})).filter(row=>row.slug);
           list.replaceChildren();
-          if (!rows.length) { const empty=document.createElement('p'); empty.className='gn-badge-empty'; empty.textContent='No badges yet. Keep contributing and learning!'; list.appendChild(empty); return; }
-          rows.forEach(badge=>{
+          if (!rows.length) { const empty=document.createElement('li'); empty.className='gn-badge-empty'; empty.textContent='No badges yet. Keep contributing and learning!'; list.appendChild(empty); return; }
+          rows.forEach((badge, index)=>{
+            const container = document.createElement('li'); container.className='gn-badge-item';
+            container.style.setProperty('--badge-index', index);
             const card=document.createElement('div'); card.className='gn-badge-card';
             const img=document.createElement('img'); img.src=badge.icon_path; img.alt=badge.name+' badge'; img.loading='lazy';
             const text=document.createElement('div'); const title=document.createElement('strong'); title.textContent=badge.name||'Badge';
             const desc=document.createElement('small'); desc.textContent=badge.description||'Recognition badge';
             const date=document.createElement('small'); date.textContent='Awarded '+new Date(badge.awarded_at).toLocaleDateString();
-            text.append(title,desc,date); card.append(img,text); list.appendChild(card);
+            text.append(title,desc,date); card.append(img,text); container.appendChild(card); list.appendChild(container);
           });
           const seenKey='gnotes_badges_seen:'+userId;
           let seen={}; try { seen=JSON.parse(localStorage.getItem(seenKey)||'{}')||{}; } catch(_) { seen={}; }
@@ -437,9 +516,28 @@
             showNext();
           }
         } catch(error) {
-          list.textContent='Could not load badges: '+(error.message||String(error));
+          const message=document.createElement('li'); message.className='gn-badge-empty'; message.textContent='Could not load badges: '+(error.message||String(error)); list.replaceChildren(message);
         }
       }
+      const badgesSection = $('my-badges');
+      const badgesToggle = $('badges-toggle');
+      badgesToggle?.addEventListener('click', () => {
+        const isOpen = badgesSection?.dataset.open === 'true';
+        if (badgesSection) badgesSection.dataset.open = String(!isOpen);
+        badgesToggle.setAttribute('aria-expanded', String(!isOpen));
+      });
+      badgesSection?.addEventListener('pointerenter', () => badgesToggle?.setAttribute('aria-expanded', 'true'));
+      badgesSection?.addEventListener('pointerleave', () => {
+        if (badgesSection.dataset.open !== 'true' && !badgesSection.contains(document.activeElement)) {
+          badgesToggle?.setAttribute('aria-expanded', 'false');
+        }
+      });
+      badgesSection?.addEventListener('focusin', () => badgesToggle?.setAttribute('aria-expanded', 'true'));
+      badgesSection?.addEventListener('focusout', (event) => {
+        if (!badgesSection.contains(event.relatedTarget) && badgesSection.dataset.open !== 'true') {
+          badgesToggle?.setAttribute('aria-expanded', 'false');
+        }
+      });
       await loadBadges(user.id);
       // Load quiz XP from the server; the browser never calculates or writes rewards.
       async function loadQuizXp(accessToken) {
