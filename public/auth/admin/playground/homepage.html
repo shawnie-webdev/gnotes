@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GoldenNotes v1.2</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+
+  <!-- Supabase JS Client via CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="/auth/config.js"></script>
+  <script src="/auth/theme.js"></script>
+  <script src="/auth/theme-experimental.js"></script>
+  <link rel="stylesheet" href="/master-combined.css">
+  <link rel="stylesheet" href="/master-experimental.css">
+
+  <link rel="stylesheet" href="/homepage/style.css">
+
+  <style>
+    :root {
+  --rgb-red: #ff3366;
+  --rgb-green: #33ff66;
+  --rgb-blue: #3366ff;
+  --bg-dark: #0a0b10;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: block;
+  overflow-x: hidden;
+  overflow-y: auto;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+}
+
+body.dark-liquid-glass {
+  background-color: #050609 !important;
+  background-image:
+    radial-gradient(ellipse at 50% 38%, rgba(47, 76, 125, 0.13), transparent 68%),
+    linear-gradient(135deg, #050609 0%, #252933 54%, #090b11 100%) !important;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+}
+
+body.dark-liquid-glass::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(235, 243, 255, 0.19) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(235, 243, 255, 0.19) 1px, transparent 1px);
+  background-size: 64px 64px;
+  filter: drop-shadow(0 0 3px rgba(210, 230, 255, 0.38));
+}
+
+body > main {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  min-height: calc(100vh - 90px);
+}
+
+body > .top-header {
+  position: relative;
+  z-index: 1000;
+  width: 100%;
+  margin: 12px 0 -10px;
+  box-sizing: border-box;
+}
+
+/* Container for Absolute Tree Layout */
+.mindmap-container {
+  position: absolute;
+  left: 15%;
+  top: 55%;
+  width: 400px;
+  height: 400px;
+  margin: 0;
+  transform: translate(-50%, -50%) rotate(var(--mindmap-angle, 0deg));
+  transform-origin: center;
+  will-change: transform;
+}
+
+.mindmap-controls {
+  position: relative;
+  z-index: 20;
+  width: fit-content;
+  margin: 32px auto 40px;
+  display: flex;
+  gap: 8px;
+}
+
+.mindmap-controls input,
+.mindmap-controls button {
+  min-height: 42px;
+  padding: 0 14px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 8px;
+  color: #fff;
+  background: #171923;
+  font: inherit;
+}
+
+.mindmap-controls input { width: 220px; }
+.mindmap-controls button { cursor: pointer; }
+.mindmap-controls button:hover { background: #282c3a; }
+
+.theme-toggle {
+  position: fixed;
+  top: 92px;
+  right: 20px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 8px;
+  color: #fff;
+  background: rgba(23, 25, 35, 0.75);
+  backdrop-filter: blur(12px);
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.theme-toggle input { accent-color: #8ebcff; }
+
+/* Base Node Styling & Performance Tuning */
+.mindmap-node {
+  position: absolute;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  border-radius: 50%;
+  color: #fff;
+  font-weight: bold;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  cursor: pointer;
+  box-shadow: 0 0 20px rgba(255, 255, 255, 0.1);
+  will-change: transform, box-shadow;
+  transition: transform 0.4s cubic-bezier(0.25, 1, 0.5, 1),
+              box-shadow 0.4s ease,
+              border-color 0.4s ease;
+}
+
+.central-node {
+  width: 120px;
+  height: 120px;
+  top: calc(50% - 60px);
+  left: calc(50% - 60px);
+  background: linear-gradient(135deg, #ffffff 0%, #cfcfcf 55%, #b5b5b5 100%);
+  border: 3px solid #fff;
+  box-shadow: 0 0 30px rgba(255, 255, 255, 0.3), inset 0 0 15px rgba(255, 255, 255, 0.2);
+  z-index: 10;
+  color: var(--dark-liquid-glass);
+}
+
+.child-node {
+  width: 90px;
+  height: 90px;
+  box-sizing: border-box;
+  background: rgba(0, 0, 0, 0.6);
+  font-size: 0.8rem;
+  text-align: center;
+  padding: 8px;
+  border: 2px solid var(--node-color, var(--rgb-red));
+  box-shadow: 0 0 20px rgba(255, 255, 255, 0.12);
+}
+
+.central-node:hover {
+  transform: scale(1.25);
+  box-shadow: 0 0 50px rgba(255, 255, 255, 0.8), inset 0 0 25px rgba(255, 255, 255, 0.5);
+}
+
+.child-node:hover {
+  transform: scale(1.3);
+  box-shadow: 0 0 40px var(--node-color, var(--rgb-red)), 0 0 15px var(--node-color, var(--rgb-red)) inset;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.branch-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  z-index: 1;
+  pointer-events: none;
+}
+.branch-lines line { stroke: rgba(255, 255, 255, 0.35); stroke-width: 2; }
+
+@keyframes announcement-load-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+#whats-new-grid .preview-card {
+  opacity: 0;
+  animation: announcement-load-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #whats-new-grid .preview-card {
+    opacity: 1;
+    animation: none;
+  }
+}
+
+  </style>
+</head>
+<body class="dark-liquid-glass">
+<header class="top-header">
+  <div class="nav-actions">
+    <div class="header-left">
+      <img src="/favicon.jpeg" alt="logo" id="logo">
+    </div>
+    <a href="/credits.html" class="btn btn-primary" id="credits">Credits</a>
+    <a href="/" class="btn btn-secondary" id="dashboard">Homepage</a>
+    <a href="/man-page/index.html" class="btn btn-secondary">Manual</a>
+    <div class="dropdown btn btn-secondary">
+      Study
+      <div class="dropdown-content">
+        <a href="/corkboard" class="btn btn-secondary" id="cb">Corkboard</a>
+        <a href="/study" class="btn btn-secondary" id="study">Study Guides</a>
+        <a href="/documents" class="btn btn-secondary" id="documents">Documents</a>
+        <a href="/calendar" class="btn btn-secondary" id="calendar">Calendar</a>
+        <a href="/quiz" class="btn btn-secondary" id="calendar">Quiz</a>
+  
+      </div>
+    </div>
+
+    <a href="/dashboard/settings" class="btn btn-secondary" id="settings-nav">Settings</a>
+    <a href="/dashboard" class="btn btn-secondary" id="d-nav">Dashboard</a>
+  </div>
+</header>
+
+<main>
+  <section class="hero-section">
+        <div class="hero-branding">
+            <img src="/favicon.jpeg" alt="G Logo" class="hero-logo">
+            <h2 class="hero-title">GOLDENNOTES</h2>
+        </div>
+
+        <div class="hero-subtitle">
+            <p><strong>Built by Batch 2032, for Batch 2032.</strong></p>
+            <p>A student-led academic resource platform for sharing, discovering, and using helpful learning resources.</p>
+        </div>
+
+        <div class="hero-tagline">— A place where you can save notes. —</div>
+
+        <section class="mindmap-section-block">
+        <div class="mindmap-container">
+        <div class="mindmap-node central-node">
+          <span>SELECTION</span>
+        </div>
+          <svg class="branch-lines" viewBox="0 0 400 400" aria-hidden="true"></svg>
+        </div>
+        </section>
+
+        <h5><strong>Copyright © 2026 The GoldenNotes Team. All rights reserved.</strong></h5>
+        <h5><strong id="homepage-version-label">-- GOLDENNOTES VERSION --</strong></h5>
+    </section>
+   <section class="whats-new-section">
+        <div class="section-header">
+            <span style="font-size: 1.5rem;">✨</span>
+            <h2>What's New</h2>
+            <div class="solid-divider-strong" style="flex-grow: 1; margin: 0 0 0 20px;"></div>
+        </div>
+
+        <div class="whats-new-grid" id="whats-new-grid">
+            <!-- Announcements will be loaded here dynamically -->
+            <div class="preview-card">Loading latest updates...</div>
+        </div>
+        <button class="generic_button" id="make-ann">Create an Announcement</button>
+    </section>
+
+    <!-- Mission Banner -->
+    <section class="mission-banner">
+        <div class="mission-icon">🎓</div>
+        <div class="mission-text">
+            <h2>SAME RIGOR. BETTER SUPPORT.</h2>
+            <p>GoldenNotes helps students help one another without replacing official school resources. We believe in collaborative success through shared knowledge.</p>
+        </div>
+    </section>
+
+<footer class="site-footer">
+    <div>Project GoldenNotes &middot; Phillipine Science High School Davao Region Campus &middot; Batch 32</div>
+    <div class="footer-links">
+        <a href="/credits.html">Credits</a>
+        <a href="/report.html">Report a Problem</a>
+    </div>
+</footer>
+
+<form class="mindmap-controls" id="add-node-form">
+  <input id="new-node-label" type="text" maxlength="30" placeholder="New node name" aria-label="New node name" required>
+  <button type="submit">Add node</button>
+</form>
+
+<label class="theme-toggle">
+  <input id="dark-glass-toggle" type="checkbox" checked>
+  <span>Dark glass override</span>
+</label>
+
+</main>
+
+<script>
+(() => {
+  const darkGlassToggle = document.querySelector('#dark-glass-toggle');
+  if (!darkGlassToggle) return;
+
+  try {
+    const savedPreference = localStorage.getItem('gn-dark-liquid-glass');
+    darkGlassToggle.checked = savedPreference === null || savedPreference === 'true';
+  } catch (_) {
+    darkGlassToggle.checked = true;
+  }
+
+  document.body.classList.toggle('dark-liquid-glass', darkGlassToggle.checked);
+  darkGlassToggle.addEventListener('change', () => {
+    document.body.classList.toggle('dark-liquid-glass', darkGlassToggle.checked);
+    try {
+      localStorage.setItem('gn-dark-liquid-glass', String(darkGlassToggle.checked));
+    } catch (_) { /* ignore unavailable storage */ }
+  });
+
+  const mindmap = document.querySelector('.mindmap-container');
+  if (!mindmap) return;
+
+  const centralLabel = mindmap.querySelector('.central-node > span');
+  const branches = mindmap.querySelector('.branch-lines');
+  const form = document.querySelector('#add-node-form');
+  const input = document.querySelector('#new-node-label');
+  const colors = ['#ff3366', '#33ff66', '#3366ff', '#ffd633', '#d633ff', '#33ddff'];
+  const branchNodes = [];
+  const builtInNodes = [
+    { label: 'YouTube', destination: 'https://www.youtube.com/' },
+    { label: 'Google', destination: 'https://www.google.com/' },
+    { label: 'Wikipedia', destination: 'https://www.wikipedia.org/' },
+  ];
+
+  function addNode(labelText, destination = '') {
+    const node = document.createElement('div');
+    node.className = 'mindmap-node child-node';
+    node.style.setProperty('--node-color', colors[branchNodes.length % colors.length]);
+
+    const label = document.createElement('span');
+    label.textContent = labelText;
+    node.append(label);
+
+    if (destination) {
+      node.addEventListener('click', () => {
+        window.location.href = destination;
+      });
+    }
+
+    mindmap.append(node);
+
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    branches.append(line);
+    branchNodes.push({ node, label, line });
+    arrangeNodes();
+  }
+
+  function arrangeNodes() {
+    const center = 200;
+    const radius = 125;
+    const nodeSize = 90;
+    const count = branchNodes.length;
+
+    branchNodes.forEach(({ node, line }, index) => {
+      const radians = -Math.PI / 2 + (2 * Math.PI * index) / count;
+      const x = center + Math.cos(radians) * radius;
+      const y = center + Math.sin(radians) * radius;
+      node.style.left = `${x - nodeSize / 2}px`;
+      node.style.top = `${y - nodeSize / 2}px`;
+      line.setAttribute('x1', center);
+      line.setAttribute('y1', center);
+      line.setAttribute('x2', center + Math.cos(radians) * (radius - nodeSize / 2));
+      line.setAttribute('y2', center + Math.sin(radians) * (radius - nodeSize / 2));
+      });
+    };
+  
+
+  builtInNodes.forEach(({ label, destination }) => {
+    addNode(label, destination);
+  });
+
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const labelText = input.value.trim();
+    if (!labelText) return;
+
+    addNode(labelText);
+    input.value = '';
+    input.focus();
+  });
+
+  let angle = 0;
+  let previousTime;
+  let hovered = false;
+  mindmap.addEventListener('pointerenter', () => { hovered = true; });
+  mindmap.addEventListener('pointerleave', () => { hovered = false; });
+
+  function rotateMindmap(time) {
+    if (previousTime !== undefined) {
+      const deltaSeconds = Math.min((time - previousTime) / 1000, 0.05);
+      if (hovered) {
+        const targetAngle = angle > 180 ? 360 : 0;
+        angle += (targetAngle - angle) * Math.min(1, 5 * deltaSeconds);
+        if (Math.abs(targetAngle - angle) < 0.1) angle = 0;
+      } else {
+        angle = (angle + 25 * deltaSeconds) % 360;
+      }
+
+      mindmap.style.setProperty('--mindmap-angle', `${angle}deg`);
+      centralLabel.style.transform = `rotate(${-angle}deg)`;
+      branchNodes.forEach(({ label }) => {
+        label.style.transform = `rotate(${-angle}deg)`;
+      });
+    }
+
+    previousTime = time;
+    requestAnimationFrame(rotateMindmap);
+  }
+
+  requestAnimationFrame(rotateMindmap);
+})();
+
+window.addEventListener('DOMContentLoaded', async () => {
+        const whatsNewGrid = document.getElementById('whats-new-grid');
+        const makeAnnouncementButton = document.getElementById('make-ann');
+
+        makeAnnouncementButton?.addEventListener('click', () => {
+          window.location.href = '/announcement';
+        });
+
+        const supabaseClient = window.supabaseClient || window.GoldenNotesConfig?.initClient?.();
+        if (whatsNewGrid && supabaseClient) {
+          try {
+            const { data: announcements, error } = await supabaseClient
+              .from('announcements')
+              .select('*')
+              .order('created_at', { ascending: false })
+              .limit(5);
+
+            if (error) throw error;
+
+            if (announcements?.length) {
+              whatsNewGrid.replaceChildren();
+
+              announcements.forEach((announcement, index) => {
+                const card = document.createElement('article');
+                card.className = 'preview-card';
+                card.style.animationDelay = `${index * 90}ms`;
+
+                const badge = document.createElement('span');
+                badge.className = `badge ${announcement['announcement-type'] === 'calendar' ? 'badge-blue' : 'badge-orange'}`;
+                badge.textContent = announcement['announcement-type'] === 'calendar' ? 'New Event' : 'Updated';
+
+                const title = document.createElement('h3');
+                title.textContent = announcement.name || 'No Title';
+
+                const link = document.createElement('span');
+                link.className = 'technical-text';
+                link.textContent = 'View Details →';
+
+                card.append(badge, title, link);
+                card.addEventListener('click', () => {
+                  window.location.href = `/announcement/view?event=${encodeURIComponent(announcement.id)}`;
+                });
+
+                whatsNewGrid.append(card);
+              });
+            } else {
+              whatsNewGrid.innerHTML = '<div class="preview-card">No announcements yet.</div>';
+            }
+          } catch (error) {
+            console.error('Error loading announcements:', error);
+            whatsNewGrid.innerHTML = '<div class="preview-card">Announcements could not be loaded.</div>';
+          }
+        }
+
+        const versionLabel = document.getElementById('homepage-version-label');
+        try {
+          const response = await fetch('/api/public-version', { cache: 'no-store' });
+          if (!response.ok) throw new Error('HTTP ' + response.status);
+          const data = await response.json();
+          const version = data?.version;
+          const build = data?.build;
+          if (typeof version === 'string' && /^\d+\.\d+$/.test(version)) {
+            document.title = 'GoldenNotes ' + version;
+            if (versionLabel) {
+              versionLabel.textContent = '-- GOLDENNOTES ' + version + (typeof build === 'string' && build.trim() ? ' · ' + build.trim() : '') + ' --';
+            }
+          } else if (versionLabel) {
+            versionLabel.textContent = '-- GOLDENNOTES VERSION UNAVAILABLE --';
+          }
+        } catch (error) {
+          console.warn('Could not load the public website version:', error.message || error);
+          if (versionLabel) versionLabel.textContent = '-- GOLDENNOTES VERSION UNAVAILABLE --';
+        }
+      });
+</script>
+</body>
+</html>
