@@ -354,6 +354,34 @@ app.get("/api/xp", async (req, res) => {
     }
 });
 
+app.patch("/api/user/title", async (req, res) => {
+    res.set("Cache-Control", "no-store");
+
+    try {
+        const authHeader = req.headers.authorization || "";
+        const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
+        if (!token) return res.status(401).json({ error: "Sign in to update your title." });
+
+        const { data: authData, error: authError } = await supabase.auth.getUser(token);
+        const user = authData?.user;
+        if (authError || !user) return res.status(401).json({ error: "Your session expired. Please sign in again." });
+
+        const title = typeof req.body?.title === "string" ? req.body.title.trim().slice(0, 30) : "";
+        if (!title) return res.status(400).json({ error: "Enter a title of 1–30 characters." });
+
+        const { count, error } = await supabaseAdmin.from("user-background")
+            .update({ title }, { count: "exact" })
+            .eq("uuid", user.id);
+        if (error) throw error;
+        if (count === 0) return res.status(404).json({ error: "Your user profile was not found." });
+
+        return res.json({ title });
+    } catch (error) {
+        console.error("[profile] Title update failed:", error.message);
+        return res.status(503).json({ error: "Could not update your title right now." });
+    }
+});
+
 
 app.post("/api/quizzes", async (req, res) => {
     try {

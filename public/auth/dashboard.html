@@ -298,6 +298,7 @@
         </div>
         <p id="xp-completed" style="margin:12px 0 0;color:var(--secondary-text)">Loading quiz progress…</p>
         <a href="/quiz" class="btn btn-secondary" style="margin-top:12px">Explore quizzes</a>
+        <button type="button" class="btn btn-secondary" id="title-change" style="margin-top:12px">Change Title</button>
     </section>
     <section class="card" id="my-badges" style="margin-top:22px">
       <h2 style="margin-top:0"><button type="button" class="gn-badges-toggle" id="badges-toggle" aria-expanded="false" aria-controls="my-badges-list">Badges <span class="gn-badges-chevron" aria-hidden="true">▾</span></button></h2>
@@ -438,6 +439,7 @@
     const popup = $('welcomePopup');
     const yesBtn = $('yesPopupBtn');
     const laterBtn = $('closePopupBtn');
+    const titleChangeBtn = $('title-change');
 
     const redirectBtn = $('redirect');
     redirectBtn?.addEventListener('click', () => { location.href = '/dashboard?search=@'; });
@@ -453,6 +455,38 @@
       showText($('display-email'), user.email || 'Not available');
       showText($('display-id'), user.id || 'Not available');
       showText($('display-username'), user.user_metadata?.username || user.email?.split('@')[0] || 'No username set');
+
+      titleChangeBtn?.addEventListener('click', async () => {
+        const newTitle = prompt('Enter your new title (max 30 characters):');
+        if (newTitle === null) return;
+
+        const trimmedTitle = newTitle.trim().substring(0, 30);
+        if (!trimmedTitle) {
+          alert('Title cannot be empty.');
+          return;
+        }
+
+        titleChangeBtn.disabled = true;
+        try {
+          const response = await fetch('/api/user/title', {
+            method: 'PATCH',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: 'Bearer ' + session.access_token
+            },
+            body: JSON.stringify({ title: trimmedTitle })
+          });
+          const result = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(result.error || 'Could not update your title.');
+
+          showText($('title'), result.title || trimmedTitle);
+          alert('Title updated successfully!');
+        } catch (error) {
+          alert('Could not update title: ' + (error.message || String(error)));
+        } finally {
+          titleChangeBtn.disabled = false;
+        }
+      });
 
       // Load awarded badges and show one-time congratulations for newly awarded badges.
       function celebrateDashboardBadge() {
