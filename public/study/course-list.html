@@ -72,16 +72,29 @@
             display: flex;
             flex-direction: column;
             overflow: hidden;
+        }
+
+        #topics-container > .card {
+            background: linear-gradient(145deg, #f8fafc, #e2e8f0);
+            color: #1e293b;
+        }
+
+        [data-theme="dark"] #topics-container > .card {
+            background: linear-gradient(145deg, #334155, #1e293b);
+            color: #f8fafc;
+        }
+
+        #classifications-container > .card {
             background: linear-gradient(145deg, #f1dda7, #d6b56d);
             color: #3b2b0d;
         }
 
         #classifications-container .classification-image {
             width: 100%;
-            height: 90px;
+            height: 110px;
             object-fit: cover;
             border-radius: 10px;
-            margin-bottom: 8px;
+            margin-bottom: 12px;
             flex-shrink: 0;
         }
 
@@ -95,12 +108,17 @@
             line-height: 1.3;
         }
 
+        #classifications-container .card h3 {
+            margin: 0;
+        }
+
         #topics-container .card-footer,
         #classifications-container .card-footer {
             margin-top: auto;
         }
 
         #classifications-container .card-footer {
+            margin-top: 8px;
             overflow: hidden;
         }
 
