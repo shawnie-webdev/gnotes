@@ -164,11 +164,25 @@
                 <div class="form-group" style="flex: 2;">
                     <label for="subject">Course / Subject</label>
                     <input class="form-input" type="text" id="subject" name="subject" placeholder="e.g. Computer Science" required>
+                    <label for="subject">Preset:</label>
+                    <select class="form-input" id="subjectPreset" onchange="document.getElementById('subject').value = this.value;">
+                        <option>Mathematics</option>
+                        <option>Integrated Science</option>
+                        <option>Earth Science</option>
+                        <option>Physics</option>
+                        <option>Chemistry</option>
+                        <option>Biology</option>
+                        <option>AdTech</option>
+                        <option>Computer Science</option>
+                        <option>English</option>
+                        <option>Filipino</option>
+                    </select>
                 </div>
 
                 <div class="form-group" style="flex: 1;">
                     <label for="khubNumber">kHub Guide #</label>
                     <input class="form-input" id="khubNumber" name="khubNumber" placeholder="e.g. SG. 1.0" required>
+                    <label for="khubNumber" style="font-size: 0.9em; color: #666;">If kHub # guide is not available, leave this field as "N/A"</label>
                 </div>
             </div>
 

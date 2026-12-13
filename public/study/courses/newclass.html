@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GoldenNotes v1.2</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+
+  <!-- Supabase JS Client via CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="../../auth/config.js"></script>
+  <script src="../../auth/theme.js"></script>
+  <script src="../../auth/theme-experimental.js"></script>
+  <script src="../../auth/permissions.js"></script>
+  <link rel="stylesheet" href="../../master-combined.css">
+  <link rel="stylesheet" href="../../master-experimental.css">
+ 
+  <style>
+        #float {
+            width: 90%;          /* Changed from 80% to 90% */
+            max-width: 1200px;   /* Increased max-width so it can expand on larger screens */
+            margin: 30px auto;
+            display: flex;
+            justify-content: center;
+        }
+
+        .form-container {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            width: 100%;
+            padding: 30px;
+            border-radius: 16px;
+            backdrop-filter: blur(10px);
+            box-sizing: border-box;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            width: 100%;
+        }
+
+        .form-group label {
+            font-size: 0.85rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .form-input, .form-textarea {
+            width: 100%;
+            padding: 10px 14px;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            box-sizing: border-box;
+            transition: border-color 0.2s, background 0.2s;
+        }
+
+        .form-input:focus, .form-textarea:focus {
+            outline: none;
+        }
+
+        .form-textarea {
+            min-height: 120px;
+            resize: vertical;
+            font-family: inherit;
+        }
+
+        .row-group {
+            display: flex;
+            gap: 15px;
+        }
+
+        .toolbar-buttons {
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn-tool {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .submit-btn {
+            width: 100%;
+            padding: 12px;
+            margin-top: 10px;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        .submit-btn:disabled {
+            cursor: not-allowed;
+            opacity: 0.65;
+        }
+
+        #form-status {
+            min-height: 20px;
+            margin: 4px 0 0;
+            text-align: center;
+        }
+
+        #class-image-preview {
+            display: none;
+            width: 100%;
+            max-height: 220px;
+            object-fit: cover;
+            border-radius: 10px;
+        }
+
+        h1.center-title {
+            text-align: center;
+            margin-top: 20px;
+        }
+        .form {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            width: 100%;
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 30px;
+        }
+    </style>
+</head>
+<body>
+
+<header class="top-header">
+  <div class="nav-actions">
+    <div class="header-left">
+      <img src="/favicon.jpeg" alt="logo" id="logo">
+    </div>
+    <a href="/credits.html" class="btn btn-primary" id="credits">Credits</a>
+    <a href="/" class="btn btn-secondary" id="dashboard">Homepage</a>
+    <a href="/man-page/index.html" class="btn btn-secondary">Manual</a>
+    <div class="dropdown btn btn-secondary">
+      Study
+      <div class="dropdown-content">
+        <a href="/corkboard" class="btn btn-secondary" id="cb">Corkboard</a>
+        <a href="/study" class="btn btn-secondary" id="study">Study Guides</a>
+        <a href="/documents" class="btn btn-secondary" id="documents">Documents</a>
+        <a href="/calendar" class="btn btn-secondary" id="calendar">Calendar</a>
+        <a href="/quiz" class="btn btn-secondary" id="calendar">Quiz</a>
+  
+      </div>
+    </div>
+
+    <a href="/dashboard/settings" class="btn btn-secondary" id="settings-nav">Settings</a>
+    <a href="/dashboard" class="btn btn-secondary" id="d-nav">Dashboard</a>
+  </div>
+</header>
+
+<main>
+
+<div class="card" style="width: 500px; max-width: calc(100% - 40px); align-items: center; margin: 50px auto; padding: 20px; border-radius: 16px; backdrop-filter: blur(10px);">
+    <form class="form" id="class-form">
+        <h1 class="center-title" style="margin: 0;">Create a Classification</h1>
+        <div class="form-group">
+            <label for="class-name">Classification name</label>
+            <input type="text" class="form-input" id="class-name" name="name" placeholder="e.g. Computer Science" maxlength="80" required>
+        </div>
+        <div class="form-group">
+            <label for="class-description">Description</label>
+            <textarea class="form-textarea" id="class-description" name="description" placeholder="Briefly describe this classification" maxlength="300" required></textarea>
+        </div>
+        <div class="form-group">
+            <label for="class-image">Card image</label>
+            <input class="form-input" type="file" id="class-image" accept="image/png,image/jpeg,image/webp,image/gif">
+            <img id="class-image-preview" alt="Classification image preview">
+        </div>
+        <button type="submit" class="submit-btn btn btn-primary" id="create-class" disabled>Create Classification</button>
+        <p id="form-status" aria-live="polite"></p>
+    </form>
+</div>
+
+</main>
+
+<script>
+    const SUPABASE_URL = 'https://cqxlnmvmfkylozcdffxf.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNxeGxubXZtZmt5bG96Y2RmZnhmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg3NDc4OTMsImV4cCI6MjEwNDMyMzg5M30.mpxEjcWdD9Vy0WsHRL7O8n1fWfnKInsBmOgaYsiv_38';
+
+    if (!window.supabase) {
+        throw new Error('Supabase CDN failed to load.');
+    }
+
+    const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    const form = document.getElementById('class-form');
+    const className = document.getElementById('class-name');
+    const classDescription = document.getElementById('class-description');
+    const classImage = document.getElementById('class-image');
+    const classImagePreview = document.getElementById('class-image-preview');
+    const createClass = document.getElementById('create-class');
+    const formStatus = document.getElementById('form-status');
+    const CLASS_IMAGE_BUCKET = 'study-category-images';
+    let canWrite = false;
+
+    function setStatus(message, isError = false) {
+        formStatus.textContent = message;
+        formStatus.style.color = isError ? '#ef4444' : '#cbd5e1';
+    }
+
+    classImage.addEventListener('change', () => {
+        const file = classImage.files?.[0];
+        if (!file) {
+            classImagePreview.style.display = 'none';
+            classImagePreview.removeAttribute('src');
+            return;
+        }
+
+        if (!['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(file.type)) {
+            setStatus('Choose a PNG, JPG, GIF, or WebP image.', true);
+            classImage.value = '';
+            classImagePreview.style.display = 'none';
+            return;
+        }
+
+        if (file.size > 3.5 * 1024 * 1024) {
+            setStatus('The image must be 3.5 MB or smaller.', true);
+            classImage.value = '';
+            classImagePreview.style.display = 'none';
+            return;
+        }
+
+        classImagePreview.src = URL.createObjectURL(file);
+        classImagePreview.style.display = 'block';
+        setStatus('');
+    });
+
+    if (window.GoldenNotesPermissions) {
+        window.GoldenNotesPermissions.initWriteControls(supabaseClient, createClass).then((result) => {
+            canWrite = result.canWrite;
+            createClass.disabled = !canWrite;
+            createClass.textContent = canWrite ? 'Create Classification' : 'Editor access required';
+            if (!canWrite) setStatus(result.user ? 'Your account is not listed as an editor.' : 'Sign in with an editor account to continue.', true);
+        }).catch((error) => {
+            console.error('Permissions error:', error);
+            setStatus('Could not verify editor permissions.', true);
+        });
+    }
+
+    form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+
+        if (!canWrite) {
+            setStatus('You do not have editor access to create classifications.', true);
+            return;
+        }
+
+        const name = className.value.trim();
+        const description = classDescription.value.trim();
+
+        if (!name || !description) {
+            setStatus('Enter both a name and a description.', true);
+            if (!name) className.focus();
+            else classDescription.focus();
+            return;
+        }
+
+        createClass.disabled = true;
+        createClass.textContent = 'Checking...';
+
+        try {
+            const { data: sessionData } = await supabaseClient.auth.getSession();
+            const session = sessionData?.session;
+            if (!session?.access_token) throw new Error('Please sign in again.');
+
+            const moderationResponse = await fetch('/api/moderate-text', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': 'Bearer ' + session.access_token
+                },
+                body: JSON.stringify({ text: name + ' ' + description })
+            });
+            const moderation = await moderationResponse.json();
+            if (!moderationResponse.ok) throw new Error(moderation.error || 'Moderation check failed.');
+            if (moderation.flagged) {
+                window.location.assign('/auth/cursing.html');
+                return;
+            }
+
+            createClass.textContent = 'Creating...';
+            let imageBase64 = '';
+            let imageMime = '';
+            const imageFile = classImage.files?.[0];
+
+            if (imageFile) {
+                imageMime = imageFile.type;
+                imageBase64 = await new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
+                    reader.onerror = () => reject(new Error('Could not read the selected image.'));
+                    reader.readAsDataURL(imageFile);
+                });
+            }
+
+            const response = await fetch('/api/study-categories', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': 'Bearer ' + session.access_token
+                },
+                body: JSON.stringify({ name, description, imageBase64, imageMime })
+            });
+            const result = await response.json().catch(() => ({}));
+
+            if (!response.ok) {
+                if (response.status === 422 && result.flagged) {
+                    window.location.assign('/auth/cursing.html');
+                    return;
+                }
+                throw new Error(result.error || 'Failed to create classification.');
+            }
+
+            setStatus('Classification created successfully.');
+            form.reset();
+            window.location.assign('/study');
+        } catch (error) {
+            console.error('Error creating classification:', error);
+            setStatus(error.message || 'Failed to create classification.', true);
+        } finally {
+            createClass.disabled = !canWrite;
+            createClass.textContent = canWrite ? 'Create Classification' : 'Editor access required';
+        }
+    });
+
+</script>
+
+</body>
+</html>

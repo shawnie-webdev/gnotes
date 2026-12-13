@@ -55,6 +55,25 @@
             box-sizing: border-box;
         }
 
+        #classifications-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        #classifications-container .card {
+            width: min(250px, 100%);
+            padding: 16px;
+        }
+
+        #classifications-container .classification-image {
+            width: 100%;
+            height: 140px;
+            object-fit: cover;
+            border-radius: 10px;
+            margin-bottom: 12px;
+        }
+
         .card-header {
             display: flex;
             justify-content: space-between;
@@ -122,20 +141,29 @@
     </form>
 </div>
 
+<div id="actions-container" class="button-container">
+    <button class="btn btn-primary" id="add-topic" enabled>Add a topic</button>
+    <button class="btn btn-primary" id="class" enabled>Add class</button>
+</div>
+
+<div id="classifications-container" class="button-container">
+    <h1 id="classifications-info">Loading classifications...</h1>
+</div>
+
 <div id="topics-container" class="topics-grid">
     <h1 id="info">Loading topics...</h1>
 </div>
 
-<div id="actions-container" class="button-container">
-    <button class="btn btn-primary" id="add-topic" enabled>Add a topic</button>
-</div>
 
 <script>
     const SUPABASE_URL = 'https://cqxlnmvmfkylozcdffxf.supabase.co';
     const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNxeGxubXZtZmt5bG96Y2RmZnhmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg3NDc4OTMsImV4cCI6MjEwNDMyMzg5M30.mpxEjcWdD9Vy0WsHRL7O8n1fWfnKInsBmOgaYsiv_38';
 
     const container = document.getElementById('topics-container');
+    const classContainer = document.getElementById('classifications-container');
+    const classInfo = document.getElementById('classifications-info');
     const info = document.getElementById('info');
+    const searchBar = document.getElementById('search-bar');
 
     if (!window.supabase) {
         console.error("Supabase CDN failed to load. Check script inclusion.");
@@ -153,6 +181,14 @@
         });
     }
 
+    const addClassBtn = document.getElementById('class');
+    if (addClassBtn) {
+        addClassBtn.addEventListener('click', () => {
+            if (!canWrite) return;
+            window.location.href = "/study/new-class";
+        });
+    }
+
     // Initialize write permissions safely
     if (window.GoldenNotesPermissions && addTopicBtn) {
         window.GoldenNotesPermissions.initWriteControls(
@@ -165,8 +201,103 @@
         }).catch(err => console.error("Permissions error:", err));
     }
 
+    if (window.GoldenNotesPermissions && addClassBtn) {
+        window.GoldenNotesPermissions.initWriteControls(
+            supabaseClient,
+            addClassBtn
+        ).then((result) => {
+            if (result) {
+                canWrite = result.canWrite;
+            }
+        }).catch(err => console.error("Permissions error:", err));
+    }
+
+    async function displayClassifications() {
+        const { data: classifications, error } = await supabaseClient
+            .from('study_category')
+            .select('*')
+            .order('created_at', { ascending: false });
+
+        if (error) {
+            console.error("Failed to load classifications:", error);
+            if (classInfo) {
+                classInfo.textContent = 'Failed to load classifications.';
+                classInfo.style.color = '#bd654d';
+            }
+            return;
+        }
+
+        if (!classifications || classifications.length === 0) {
+            if (classInfo) {
+                classInfo.textContent = 'No classifications created yet.';
+                classInfo.style.color = '#bd654d';
+            }
+            return;
+        }
+
+        if (classInfo) classInfo.remove();
+
+        classifications.forEach(classification => {
+            const className = classification.name ? classification.name : 'Unnamed';
+            const classDesc = classification.description ? classification.description : 'No description';
+
+            const classCard = document.createElement('div');
+            classCard.className = 'card effect_button';
+
+            const imagePath = classification.image_path || classification.image_url || '';
+            let imageUrl = '';
+            if (imagePath) {
+                if (/^https?:\/\//i.test(imagePath)) {
+                    imageUrl = imagePath;
+                } else {
+                    const { data: publicData } = supabaseClient.storage
+                        .from('study-category-images')
+                        .getPublicUrl(imagePath);
+                    imageUrl = publicData?.publicUrl || '';
+                }
+            }
+
+            classCard.innerHTML = `
+                ${imageUrl ? `<img class="classification-image" src="${escapeHtml(imageUrl)}" alt="" loading="lazy">` : ''}
+                <h3 class="card-member">${escapeHtml(className)}</h3>
+                <div class="card-member card-footer">
+                    <small>${escapeHtml(classDesc)}</small>
+                </div>
+            `;
+
+            classCard.tabIndex = 0;
+            classCard.setAttribute('role', 'button');
+            classCard.setAttribute('aria-label', `Filter topics by ${className}`);
+
+            const selectClassification = () => {
+                if (searchBar) searchBar.value = className;
+
+                const nextUrl = new URL(window.location.href);
+                nextUrl.searchParams.set('search', className);
+                window.history.replaceState({}, '', nextUrl);
+
+                displayStudyTopics(className);
+                searchBar?.focus();
+            };
+
+            classCard.addEventListener('click', selectClassification);
+            classCard.addEventListener('keydown', (event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    selectClassification();
+                }
+            });
+
+            classContainer.appendChild(classCard);
+        });
+    }
+    
+
+
     async function displayStudyTopics(search = '') {
         if (!container) return;
+
+        container.querySelectorAll('.card').forEach(card => card.remove());
 
         const { data: topics, error } = await supabaseClient
             .from('study')
@@ -190,8 +321,9 @@
         topics.forEach(topic => {
             const subjectName = topic.subject?.name || 'General';
             const topicName = topic.name || '';
+            const searchTerm = search.toLowerCase();
 
-            if (topicName.toLowerCase().includes(search.toLowerCase())) {
+            if (topicName.toLowerCase().includes(searchTerm) || subjectName.toLowerCase().includes(searchTerm)) {
                 renderedCount++;
 
                 const card = document.createElement('div');
@@ -229,18 +361,41 @@
             .replace(/"/g, "&quot;");
     }
 
+    const searchForm = searchBar?.closest('form');
+    if (searchForm) {
+        searchForm.addEventListener('submit', (event) => {
+            event.preventDefault();
+            const searchTerm = searchBar.value.trim();
+            const nextUrl = new URL(window.location.href);
+
+            if (searchTerm) {
+                nextUrl.searchParams.set('search', searchTerm);
+            } else {
+                nextUrl.searchParams.delete('search');
+            }
+
+            window.history.replaceState({}, '', nextUrl);
+            displayStudyTopics(searchTerm);
+        });
+
+        searchBar?.addEventListener('input', () => {
+            if (!searchBar.value) displayStudyTopics();
+        });
+    }
+
     // Initialization
     const params = new URLSearchParams(window.location.search);
     let searchparams = params.get("search");
 
     if (searchparams !== null) {
         searchparams = decodeURIComponent(searchparams).trim();
-        const searchBar = document.getElementById('search-bar');
         if (searchBar) searchBar.value = searchparams;
         displayStudyTopics(searchparams);
     } else {
         displayStudyTopics();
     }
+
+    displayClassifications();
 </script>
 </body>
 </html>

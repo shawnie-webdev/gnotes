@@ -545,6 +545,9 @@ app.get("/corkboard/new", (req, res) => res.redirect(301, "/corkboard"));
 
 app.get("/study", (req, res) => sendFileOrError(res, '/study', 'study/course-list.html'));
 app.get("/study/new-topic", (req, res) => sendFileOrError(res, '/study/new-topic', 'study/courses/newtopic.html'));
+app.get("/study/new-class", (req, res) => sendFileOrError(res, '/study/new-class', 'study/courses/newclass.html'));
+app.get("/study/new-category", (req, res) => res.redirect(301, '/study/new-class'));
+app.get("/study/newclass", (req, res) => res.redirect(301, '/study/new-class'));
 app.get("/study/view", (req, res) => sendFileOrError(res, '/study/view', 'study/courses/viewtopic.html'));
 app.get("/study/advanced-topics", (req, res) => sendFileOrError(res, '/study/advanced-topics', 'study/courses/advanced-topics.html'));
 app.get("/study/new-advanced", (req, res) => sendFileOrError(res, '/study/new-advanced', 'study/courses/new-advanced.html'));
@@ -711,6 +714,35 @@ async function ensureCorkboardStickerBucket() {
     if (createError) throw new Error("Could not create the sticker bucket: " + createError.message);
     console.log("[corkboard] Created Supabase Storage bucket:", CORKBOARD_STICKER_BUCKET);
 }
+
+const STUDY_CATEGORY_IMAGE_BUCKET = "study-category-images";
+const STUDY_CATEGORY_IMAGE_LIMIT = 3.5 * 1024 * 1024;
+const STUDY_CATEGORY_IMAGE_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"];
+
+async function ensureStudyCategoryImageBucket() {
+    const { data: buckets, error: listError } = await supabaseAdmin.storage.listBuckets();
+    if (listError) throw new Error("Could not inspect Supabase Storage buckets: " + listError.message);
+
+    const existing = (buckets || []).find(bucket => bucket.name === STUDY_CATEGORY_IMAGE_BUCKET);
+    if (existing) {
+        const { error: updateError } = await supabaseAdmin.storage.updateBucket(STUDY_CATEGORY_IMAGE_BUCKET, {
+            public: true,
+            fileSizeLimit: STUDY_CATEGORY_IMAGE_LIMIT,
+            allowedMimeTypes: STUDY_CATEGORY_IMAGE_TYPES
+        });
+        if (updateError) throw new Error("Could not configure the classification image bucket: " + updateError.message);
+        return;
+    }
+
+    const { error: createError } = await supabaseAdmin.storage.createBucket(STUDY_CATEGORY_IMAGE_BUCKET, {
+        public: true,
+        fileSizeLimit: STUDY_CATEGORY_IMAGE_LIMIT,
+        allowedMimeTypes: STUDY_CATEGORY_IMAGE_TYPES
+    });
+    if (createError) throw new Error("Could not create the classification image bucket: " + createError.message);
+    console.log("[study] Created Supabase Storage bucket:", STUDY_CATEGORY_IMAGE_BUCKET);
+}
+
 /**
  * Profanity moderation: APILayer when configured, local bad-words fallback otherwise.
  */
@@ -809,6 +841,95 @@ async function appendCurseSentence(userId, sentence) {
         .eq("uuid", userId);
     if (error) throw error;
 }
+
+app.post("/api/study-categories", async (req, res) => {
+    try {
+        const authorization = req.headers.authorization || "";
+        const token = authorization.startsWith("Bearer ") ? authorization.slice(7).trim() : "";
+        if (!token) return res.status(401).json({ error: "Sign in to create a classification." });
+
+        const { data: { user }, error: authError } = await supabase.auth.getUser(token);
+        if (authError || !user) return res.status(401).json({ error: "Your session has expired. Please sign in again." });
+
+        const [{ data: profile, error: profileError }, { data: editorEntries, error: editorError }] = await Promise.all([
+            supabaseAdmin.from("user-background").select("rank").eq("uuid", user.id).maybeSingle(),
+            supabaseAdmin.from("editors").select("user-uuid").eq("user-uuid", user.id).limit(1)
+        ]);
+        if (profileError || editorError) return res.status(503).json({ error: "Could not verify your permissions." });
+
+        const isStaff = ["Admin", "Moderator"].includes(profile?.rank);
+        const isEditor = Array.isArray(editorEntries) && editorEntries.length > 0;
+        if (!isStaff && !isEditor) {
+            return res.status(403).json({ error: "Editor, Moderator, or Admin access required." });
+        }
+
+        const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
+        const description = typeof req.body?.description === "string" ? req.body.description.trim() : "";
+        if (!name || name.length > 80) return res.status(400).json({ error: "Enter a classification name up to 80 characters." });
+        if (!description || description.length > 300) return res.status(400).json({ error: "Enter a description up to 300 characters." });
+
+        const moderatedText = [name, description].join(" ");
+        const moderation = await checkProfanity(moderatedText);
+        if (Number(moderation.bad_words_total || 0) > 0) {
+            await incrementProfanityCount(user.id, Number(moderation.bad_words_total) || 1, moderatedText);
+            return res.status(422).json({ flagged: true, error: "This classification cannot be posted." });
+        }
+
+        let imagePath = null;
+        const imageBase64 = typeof req.body?.imageBase64 === "string" ? req.body.imageBase64 : "";
+        const imageMime = typeof req.body?.imageMime === "string" ? req.body.imageMime : "";
+
+        if (imageBase64) {
+            if (!STUDY_CATEGORY_IMAGE_TYPES.includes(imageMime)) {
+                return res.status(400).json({ error: "Choose a supported image type." });
+            }
+
+            const imageBuffer = Buffer.from(imageBase64, "base64");
+            if (!imageBuffer.length || imageBuffer.length > STUDY_CATEGORY_IMAGE_LIMIT) {
+                return res.status(400).json({ error: "The image must be 3.5 MB or smaller." });
+            }
+
+            const extension = ({ "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif" })[imageMime];
+            imagePath = `${user.id}/${crypto.randomUUID()}.${extension}`;
+
+            const { error: uploadError } = await supabaseAdmin.storage
+                .from(STUDY_CATEGORY_IMAGE_BUCKET)
+                .upload(imagePath, imageBuffer, {
+                    cacheControl: "3600",
+                    contentType: imageMime,
+                    upsert: false
+                });
+            if (uploadError) {
+                console.error("[study] Classification image upload failed:", uploadError.message);
+                return res.status(500).json({ error: "Could not upload the classification image." });
+            }
+        }
+
+        const record = imagePath
+            ? { name, description, image_path: imagePath }
+            : { name, description };
+        let insertError;
+        const insertion = await supabaseAdmin.from("study_category").insert([record]);
+        insertError = insertion.error;
+
+        if (["42703", "PGRST204"].includes(insertError?.code)) {
+            if (imagePath) await supabaseAdmin.storage.from(STUDY_CATEGORY_IMAGE_BUCKET).remove([imagePath]);
+            const fallback = await supabaseAdmin.from("study_category").insert([{ name, description }]);
+            insertError = fallback.error;
+        }
+
+        if (insertError) {
+            if (imagePath) await supabaseAdmin.storage.from(STUDY_CATEGORY_IMAGE_BUCKET).remove([imagePath]);
+            console.error("[study] Classification insert failed:", insertError.message);
+            return res.status(500).json({ error: "Could not create the classification." });
+        }
+
+        return res.status(201).json({ success: true });
+    } catch (error) {
+        console.error("[study] Classification creation failed:", error);
+        return res.status(503).json({ error: "Classification creation is temporarily unavailable." });
+    }
+});
 
 app.post("/api/tasks", async (req, res) => {
     try {
@@ -1947,6 +2068,13 @@ async function startServer() {
     } catch (error) {
         // Keep GoldenNotes available even if Storage setup needs administrator attention.
         console.error("[corkboard] Sticker bucket setup failed:", error.message);
+    }
+
+    try {
+        await ensureStudyCategoryImageBucket();
+        console.log("[study] Classification image storage is ready.");
+    } catch (error) {
+        console.error("[study] Classification image bucket setup failed:", error.message);
     }
 
     app.listen(PORT, () => {
