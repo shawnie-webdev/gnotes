@@ -58,7 +58,17 @@
         #classifications-container {
             display: flex;
             flex-wrap: wrap;
+            justify-content: center;
             gap: 1rem;
+            width: 100%;
+            max-width: 1200px;
+            margin: 30px auto;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        #classifications-container[hidden] {
+            display: none;
         }
 
         #classifications-container .card {
@@ -202,7 +212,7 @@
     <button class="btn btn-primary" id="class" enabled>Add class</button>
 </div>
 
-<div id="classifications-container" class="button-container">
+<div id="classifications-container">
     <h1 id="classifications-info">Loading classifications...</h1>
 </div>
 
@@ -220,6 +230,12 @@
     const classInfo = document.getElementById('classifications-info');
     const info = document.getElementById('info');
     const searchBar = document.getElementById('search-bar');
+
+    function updateClassificationVisibility() {
+        if (classContainer) {
+            classContainer.hidden = Boolean(searchBar?.value.trim());
+        }
+    }
 
     if (!window.supabase) {
         console.error("Supabase CDN failed to load. Check script inclusion.");
@@ -326,9 +342,12 @@
             classCard.setAttribute('aria-label', `Filter topics by ${className}`);
 
             const selectClassification = () => {
+                // Use the classification name as the active topic search.
                 if (searchBar) searchBar.value = className;
+                updateClassificationVisibility();
 
                 const nextUrl = new URL(window.location.href);
+                nextUrl.searchParams.delete('classification');
                 nextUrl.searchParams.set('search', className);
                 window.history.replaceState({}, '', nextUrl);
 
@@ -336,7 +355,10 @@
                 searchBar?.focus();
             };
 
-            classCard.addEventListener('click', selectClassification);
+            classCard.addEventListener('click', (event) => {
+                event.stopPropagation();
+                selectClassification();
+            });
             classCard.addEventListener('keydown', (event) => {
                 if (event.key === 'Enter' || event.key === ' ') {
                     event.preventDefault();
@@ -353,7 +375,9 @@
     async function displayStudyTopics(search = '') {
         if (!container) return;
 
-        container.querySelectorAll('.card').forEach(card => card.remove());
+        updateClassificationVisibility();
+
+        container.querySelectorAll('[data-topic-card="true"]').forEach(card => card.remove());
 
         const { data: topics, error } = await supabaseClient
             .from('study')
@@ -379,11 +403,12 @@
             const topicName = topic.name || '';
             const searchTerm = search.toLowerCase();
 
-            if (topicName.toLowerCase().includes(searchTerm) || subjectName.toLowerCase().includes(searchTerm)) {
+            if (subjectName.toLowerCase().includes(searchTerm)) {
                 renderedCount++;
 
                 const card = document.createElement('div');
                 card.className = 'card effect_button card';
+                card.dataset.topicCard = 'true';
 
                 card.innerHTML = `
                         <div class="card-header" data-id="${topic.id}">
@@ -422,7 +447,9 @@
         searchForm.addEventListener('submit', (event) => {
             event.preventDefault();
             const searchTerm = searchBar.value.trim();
+            updateClassificationVisibility();
             const nextUrl = new URL(window.location.href);
+            nextUrl.searchParams.delete('classification');
 
             if (searchTerm) {
                 nextUrl.searchParams.set('search', searchTerm);
@@ -435,21 +462,33 @@
         });
 
         searchBar?.addEventListener('input', () => {
-            if (!searchBar.value) displayStudyTopics();
+            updateClassificationVisibility();
+            if (!searchBar.value.trim()) {
+                const nextUrl = new URL(window.location.href);
+                nextUrl.searchParams.delete('search');
+                nextUrl.searchParams.delete('classification');
+                window.history.replaceState({}, '', nextUrl);
+                displayStudyTopics();
+            }
         });
     }
 
     // Initialization
     const params = new URLSearchParams(window.location.search);
     let searchparams = params.get("search");
+    const classificationParam = params.get('classification');
 
     if (searchparams !== null) {
         searchparams = decodeURIComponent(searchparams).trim();
         if (searchBar) searchBar.value = searchparams;
         displayStudyTopics(searchparams);
+    } else if (classificationParam !== null) {
+        displayStudyTopics(classificationParam.trim());
     } else {
         displayStudyTopics();
     }
+
+    updateClassificationVisibility();
 
     displayClassifications();
 </script>
