@@ -1,0 +1,7 @@
+Copyright (c) 2026 Project GoldenNotes Team (PSHS-DRC Batch 32 Student Government).
+All rights reserved.
+
+The name "Project GoldenNotes", logos, custom visual design, branding elements,
+and media assets in this directory are excluded from the repository's MIT License.
+They may not be copied, modified, or used to represent another website or
+organization without explicit written permission.
