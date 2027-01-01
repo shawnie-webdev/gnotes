@@ -170,14 +170,64 @@ document.addEventListener('DOMContentLoaded', async () => {
                     'In the depths of hell the slothful never finds peace, but the diligent find comfort even in abyss.',
                     'The wise learn more from their mistakes, a idiot never learns from their successes.',
                     'Why seek knowledge if you never apply it? Find the courage to find and do what you seek, and apply your learnings.',
-                    'Strive to know, have the courage to do, and the wisdom to learn from both.'
+                    'Strive to know, have the courage to do, and the wisdom to learn from both.',
+                    '...try to find something hidden deep inside the website.',
+                    'Why must you enjoy the surface only? Why not dig deeper and find more?',
+                    'Try to get more EXP and maybe, overflow the 1,000,000 limit?',
+                    'Hmm...What happens if you click the magnifying glass?'
                 ];
 
                 const heroTagline = document.querySelector('.hero-tagline');
                 if (heroTagline) {
+                    const splashClickResponse = 'You must click me again to proceed. If you are not an admin, you should not be here.';
+                    const splashClickLimit = 5;
+                    const splashInactivityMs = 5000;
+
                     let splashIndex = 0;
                     let splashActive = true;
+                    let splashClickCount = 0;
+                    let splashInactivityTimer;
+                    let splashResponseActive = false;
                     const splashTimers = new Set();
+
+                    heroTagline.style.cursor = 'pointer';
+                    heroTagline.setAttribute('role', 'button');
+                    heroTagline.setAttribute('tabindex', '0');
+
+                    const resetSplashClicks = () => {
+                        clearTimeout(splashInactivityTimer);
+                        splashClickCount = 0;
+                        splashResponseActive = false;
+                    };
+
+                    const handleSplashClick = () => {
+                        if (splashResponseActive) {
+                            clearTimeout(splashInactivityTimer);
+                            splashResponseActive = false;
+                            window.location.assign('/developers/debug.html');
+                            return;
+                        }
+
+                        clearTimeout(splashInactivityTimer);
+                        splashClickCount++;
+
+                        splashInactivityTimer = setTimeout(resetSplashClicks, splashInactivityMs);
+
+                        if (splashClickCount >= splashClickLimit) {
+                            splashClickCount = 0;
+                            splashResponseActive = true;
+                            heroTagline.textContent = splashClickResponse;
+                            splashInactivityTimer = setTimeout(resetSplashClicks, splashInactivityMs);
+                        }
+                    };
+
+                    heroTagline.addEventListener('click', handleSplashClick);
+                    heroTagline.addEventListener('keydown', event => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault();
+                            handleSplashClick();
+                        }
+                    });
 
                     const wait = (milliseconds) => new Promise(resolve => {
                         const timer = setTimeout(() => {
@@ -190,13 +240,15 @@ document.addEventListener('DOMContentLoaded', async () => {
                     const animateSplashText = async () => {
                         while (splashActive) {
                             await wait(3000);
-                            if (!splashActive) return;
+                            if (!splashActive || splashResponseActive) continue;
 
                             for (let length = heroTagline.textContent.length; length > 0; length--) {
                                 heroTagline.textContent = heroTagline.textContent.slice(0, length - 1);
                                 await wait(35);
-                                if (!splashActive) return;
+                                    if (!splashActive) return;
+                                if (splashResponseActive) break;
                             }
+                            if (splashResponseActive) continue;
 
                             const availableIndexes = splashPhrases
                                 .map((phrase, index) => index)
@@ -219,6 +271,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                                 heroTagline.textContent = nextText.slice(0, length);
                                 await wait(35);
                                 if (!splashActive) return;
+                                if (splashResponseActive) break;
                             }
                         }
                     };
@@ -227,6 +280,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
                     window.addEventListener('pagehide', () => {
                         splashActive = false;
+                        clearTimeout(splashInactivityTimer);
                         splashTimers.forEach(timer => clearTimeout(timer));
                         splashTimers.clear();
                     }, { once: true });
