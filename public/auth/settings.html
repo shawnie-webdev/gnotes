@@ -9,6 +9,22 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="/auth/theme.js"></script>
     <script src="/auth/theme-experimental.js"></script>
+    <style>
+        .theme-toggle.theme-disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .theme-toggle.theme-disabled .slider {
+            cursor: not-allowed;
+            background: #7a7a7a !important;
+            border-color: #7a7a7a !important;
+        }
+
+        .theme-toggle.theme-disabled .slider::before {
+            background: #b8b8b8 !important;
+        }
+    </style>
 </head>
 <body>
 <header class="top-header">
@@ -63,29 +79,30 @@
     </div>
 
     <div class="settings-row">
-            <h1>IN PROGRESS</h1>
-    </div>
-
-    <div class="settings-row">
         <div>
             <h3>Splashtext</h3>
-            <p>An old feature of early GoldenNotes before it was released. Was removed. However one of the developers decided to add it as an option.</p>
+            <p>An old feature of early GoldenNotes before it was released before being removed.</p>
         </div>
         <label class="theme-toggle" aria-label="Toggle splashtext">
             <input type="checkbox" id="splashtext-enable" role="switch">
             <span class="slider"></span>
         </label>
     </div>
-        <div class="settings-row">
-            <div>
-                <h3>Wheel Layout</h3>
-                <p>Not sure why you'd want this on the homepage.</p>
-            </div>
-            <label class="theme-toggle" aria-label="Toggle wheel">
-                <input type="checkbox" id="wheels-enable" role="switch">
-                <span class="slider"></span>
-            </label>
+
+    <div class="settings-row">
+        <h1>IN PROGRESS</h1>
+    </div>
+
+    <div class="settings-row">
+         <div>
+            <h3>Wheel Layout</h3>
+            <p>Not sure why you'd want this on the homepage.</p>
         </div>
+        <label class="theme-toggle" aria-label="Toggle wheel">
+            <input type="checkbox" id="wheels-enable" role="switch">
+            <span class="slider"></span>
+        </label>
+    </div>
 
     <div class="settings-row">
         <div>
@@ -115,24 +132,13 @@
         const status = document.getElementById('settings-status');
         const theme = window.GoldenNotesTheme;
 
-        // Helper to show or hide the Override card without duplicates
+        const allToggles = [toggle, experimentalToggle, splashToggle, wheelToggle, stickyToggle];
+
         function updateOverrideCard(isEnabled) {
-            const override = document.querySelector('.override');
-            if (!override) return;
-
-            const existingCard = override.querySelector('.override-card');
-
-            if (isEnabled && !existingCard) {
-                const cardBlock = document.createElement('div');
-                cardBlock.classList.add('card', 'override-card');
-                cardBlock.innerHTML = `
-                    <h3>REMINDER</h3>
-                    <p>Light and dark theme is overriden. Turn Glass theme off to enable.</p>
-                `;
-                override.appendChild(cardBlock);
-            } else if (!isEnabled && existingCard) {
-                existingCard.remove();
-            }
+            const themeLabel = toggle.closest('.theme-toggle');
+            toggle.disabled = isEnabled;
+            themeLabel?.classList.toggle('theme-disabled', isEnabled);
+            themeLabel?.setAttribute('aria-disabled', isEnabled ? 'true' : 'false');
         }
 
         const client = theme.getClient();
@@ -140,6 +146,8 @@
             status.textContent = 'Supabase unavailable.';
             return;
         }
+
+        let userId = null;
 
         try {
             const { data, error } = await client.auth.getUser();
@@ -153,6 +161,8 @@
                 return;
             }
 
+            userId = data.user.id;
+
             const lightPreference = await theme.initThemeFromUser();
             const experimentalPreference = await theme.initExperimentalThemeFromUser();
             if (lightPreference === null || experimentalPreference === null) {
@@ -162,11 +172,21 @@
 
             toggle.checked = lightPreference;
             experimentalToggle.checked = experimentalPreference;
-            status.textContent = 'Theme preferences loaded.';
-
-            // Render the card on initial load if experimental mode is enabled
             updateOverrideCard(experimentalPreference);
-            
+
+            // Fetch the user's feature booleans while still inside try block
+            const { data: userSettings, error: settingsError } = await client
+                .from('settings')
+                .select('splashtext')
+                .eq('user-uuid', userId)
+                .maybeSingle();
+
+            if (settingsError) {
+                status.textContent = 'Could not load feature settings: ' + settingsError.message;
+            } else {
+                splashToggle.checked = userSettings?.splashtext ?? false;
+                status.textContent = 'Preferences loaded.';
+            }
         } catch (error) {
             status.textContent = 'Could not load preferences: ' + (error.message || error);
             return;
@@ -176,8 +196,7 @@
         async function savePreference(input, value, update, label) {
             if (saving) return;
             saving = true;
-            toggle.disabled = true;
-            experimentalToggle.disabled = true;
+            allToggles.forEach(t => { if (t) t.disabled = true; });
             status.textContent = 'Saving…';
 
             try {
@@ -193,10 +212,25 @@
                 status.textContent = 'Could not save preference: ' + (error.message || error);
             } finally {
                 saving = false;
-                toggle.disabled = false;
-                experimentalToggle.disabled = false;
+                allToggles.forEach(t => { if (t) t.disabled = false; });
+                updateOverrideCard(experimentalToggle.checked);
             }
         }
+
+        async function saveFeatureSetting(input, columnName, label) {
+            await savePreference(
+                input,
+                input.checked,
+                async (val) => await client
+                    .from('settings')
+                    .upsert(
+                        { 'user-uuid': userId, [columnName]: !!val },
+                        { onConflict: 'user-uuid' }
+                    ),
+                label
+            );
+        }
+
 
         toggle.addEventListener('change', () => {
             savePreference(
@@ -215,8 +249,29 @@
                 theme.updateExperimentalThemePreference,
                 isChecked ? 'Experimental mode' : 'Experimental mode disabled'
             );
-            // Sync the card with the final checkbox state (in case saving failed and reverted)
             updateOverrideCard(experimentalToggle.checked);
+        });
+
+        splashToggle.addEventListener('change', () => {
+            saveFeatureSetting(splashToggle, 'splashtext', 'Splashtext');
+        });
+
+        //wheelToggle.addEventListener('change', () => {
+            //saveFeatureSetting(wheelToggle, 'wheels', 'Wheel Layout');
+        //});
+
+        //stickyToggle.addEventListener('change', () => {
+            //saveFeatureSetting(stickyToggle, 'sticky', 'Sticky note');
+        //});
+
+        wheelToggle.addEventListener('change', () => {
+            wheelToggle.checked = false;
+            status.textContent = 'Wheel Layout is still in progress.';
+        });
+
+        stickyToggle.addEventListener('change', () => {
+            stickyToggle.checked = false;
+            status.textContent = 'Sticky note is still in progress.';
         });
     });
 </script>

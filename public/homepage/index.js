@@ -8,8 +8,8 @@ const supabaseAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYm
 const supabaseClient = window.supabaseClient || createClient(supabaseUrl, supabaseAnonKey, {
     global: {
         headers: {
-            'apikey': supabaseAnonKey,
-            'Authorization': `Bearer ${supabaseAnonKey}`,
+            //'apikey': supabaseAnonKey,
+            //'Authorization': `Bearer ${supabaseAnonKey}`,
             'X-App-Version': '1.0.0'
         }
     }
@@ -125,7 +125,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         console.error('Error loading announcements:', e);
     }
 
-    // 2. Auth logic
     const { data: { session } } = await supabaseClient.auth.getSession();
 
     if (session) {
@@ -150,4 +149,95 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById("make-ann").addEventListener("click", (e) => {
         window.location.href = "/announcement"
     })
+
+    if (session?.user) {
+        try {
+            const { data: settings, error } = await supabaseClient
+                .from('settings')
+                .select('splashtext')
+                .eq('user-uuid', session.user.id)
+                .maybeSingle();
+
+            if (error) throw error;
+
+            console.log('Homepage settings:', settings);
+
+            if (settings?.splashtext) {
+                const splashPhrases = [
+                    '—A place where you can save notes.—',
+                    'He who tries without knowledge will strive to know, he who has knowledge but does not try will strive to do.',
+                    'One who never asks never learns.',
+                    'In the depths of hell the slothful never finds peace, but the diligent find comfort even in abyss.',
+                    'The wise learn more from their mistakes, a idiot never learns from their successes.',
+                    'Why seek knowledge if you never apply it? Find the courage to find and do what you seek, and apply your learnings.',
+                    'Strive to know, have the courage to do, and the wisdom to learn from both.'
+                ];
+
+                const heroTagline = document.querySelector('.hero-tagline');
+                if (heroTagline) {
+                    let splashIndex = 0;
+                    let splashActive = true;
+                    const splashTimers = new Set();
+
+                    const wait = (milliseconds) => new Promise(resolve => {
+                        const timer = setTimeout(() => {
+                            splashTimers.delete(timer);
+                            resolve();
+                        }, milliseconds);
+                        splashTimers.add(timer);
+                    });
+
+                    const animateSplashText = async () => {
+                        while (splashActive) {
+                            await wait(3000);
+                            if (!splashActive) return;
+
+                            for (let length = heroTagline.textContent.length; length > 0; length--) {
+                                heroTagline.textContent = heroTagline.textContent.slice(0, length - 1);
+                                await wait(35);
+                                if (!splashActive) return;
+                            }
+
+                            const availableIndexes = splashPhrases
+                                .map((phrase, index) => index)
+                                .filter(index => index !== 0 && index !== splashIndex);
+
+                            let nextIndex;
+                            if (availableIndexes.length > 0) {
+                                nextIndex = availableIndexes[
+                                    Math.floor(Math.random() * availableIndexes.length)
+                                ];
+                            } else {
+                                nextIndex = splashPhrases.findIndex((phrase, index) => index !== 0);
+                                if (nextIndex === -1) nextIndex = 0;
+                            }
+
+                            splashIndex = nextIndex;
+                            const nextText = splashPhrases[splashIndex];
+
+                            for (let length = 1; length <= nextText.length; length++) {
+                                heroTagline.textContent = nextText.slice(0, length);
+                                await wait(35);
+                                if (!splashActive) return;
+                            }
+                        }
+                    };
+
+                    animateSplashText();
+
+                    window.addEventListener('pagehide', () => {
+                        splashActive = false;
+                        splashTimers.forEach(timer => clearTimeout(timer));
+                        splashTimers.clear();
+                    }, { once: true });
+                } else {
+                    console.warn('Could not find .hero-tagline on this page');
+                }
+            }
+        } catch (err) {
+            console.error('Error fetching settings:', err.message);
+        }
+    }
+
+
 });
